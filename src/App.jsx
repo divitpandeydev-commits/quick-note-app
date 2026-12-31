@@ -9,6 +9,9 @@ import { expressionForState } from './expression.js';
 import { ThemeScene } from './scenes.jsx';
 import { photosForTheme, resolvePhoto } from './photoLibrary.js';
 import { artForTheme, hasDesignerArt, resolveArtId, loadDesignerArt, SCENE_ART_ID } from './designerArt.js';
+import { CATEGORIES, DEFAULT_CHANNELS, addChannel, parseChecklist, toggleChecklist, hashSecret, isValidPattern, exportText, exportCSV, exportThemesJSON, collectExportImages, dueReminders } from './features.js';
+import { PatternLock, PinPad, CalendarView, ChatCapture, JournalView, ChannelsDrawer, ExportScreen, ThemePreviewGrid } from './screens.jsx';
+import { createSyncClient } from './sync.js';
 import { loadAllCustomBgs, saveCustomBg, deleteCustomBg, processImageFile, noteBgKey, themeBgKey, overlayRgba, clampOverlay, defaultBgSettings, normalizeBgSettings, dragToPos, pinchZoom, previewAspect, bgImgStyle, clampZoom } from './customBg.js';
 
 const LS_NOTES = 'quick-note-app:notes:v1';
@@ -226,6 +229,22 @@ export default function App() {
   });
   useEffect(() => { safeSet(localStorage, 'quick-note-app:bg-settings:v1', JSON.stringify(themeBgSettings)); }, [themeBgSettings]);
   const [editorError, setEditorError] = useState('');
+  const [screen, setScreen] = useState('notes');
+  const [category, setCategory] = useState('All');
+  const [channel, setChannel] = useState('Notes');
+  const [channels, setChannels] = useState(() => { try { return JSON.parse(safeGet(localStorage, 'quick-note-app:channels:v1').value || 'null') || [...DEFAULT_CHANNELS]; } catch { return [...DEFAULT_CHANNELS]; } });
+  useEffect(() => { safeSet(localStorage, 'quick-note-app:channels:v1', JSON.stringify(channels)); }, [channels]);
+  const [layout, setLayout] = useState(() => safeGet(localStorage, 'quick-note-app:layout:v1').value === 'sticky' ? 'sticky' : 'grid');
+  useEffect(() => { safeSet(localStorage, 'quick-note-app:layout:v1', layout); }, [layout]);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [unlocked, setUnlocked] = useState(() => new Set());
+  const [lockPrompt, setLockPrompt] = useState(null);
+  const [lockMode, setLockMode] = useState('pattern');
+  const [monthCursor, setMonthCursor] = useState(() => new Date());
+  const [syncBase, setSyncBase] = useState(() => safeGet(localStorage, 'quick-note-app:sync-base:v1').value || import.meta.env.VITE_API_URL || '');
+  const [syncEmail, setSyncEmail] = useState(''); const [syncPassword, setSyncPassword] = useState('');
+  const [syncStatus, setSyncStatus] = useState(syncBase ? 'Sync server set — sign in to sync across devices.' : 'Local only — deploy the backend and enter its URL to sync across devices.');
+  const photoFileRef = useRef(null);
   const searchRef = useRef(null); const fileRef = useRef(null); const toastTimer = useRef(null);
   const quickRef = useRef(null); const bodyRef = useRef(null); const openerRef = useRef(null);
 
@@ -272,8 +291,9 @@ export default function App() {
   // with no query the chosen sort order applies as before.
   const visible = useMemo(() => {
     const base = filterNotes(notes, { view, query: '', tag, sort });
-    return query.trim() ? smartSearch(base, query).map((r) => r.note) : base;
-  }, [notes, view, query, tag, sort]);
+    const scoped = base.filter((n) => (category === 'All' || n.category === category) && (channel === 'All channels' || n.channel === channel));
+    return query.trim() ? smartSearch(scoped, query).map((r) => r.note) : scoped;
+  }, [notes, view, query, tag, sort, category, channel]);
   const draftNote = useMemo(() => (editing ? { ...editing, tags: normalizeTags(editing.tags) } : null), [editing]);
   const tagSuggestions = useMemo(() => (draftNote ? suggestTags(draftNote, notes) : []), [draftNote, notes]);
   const related = useMemo(() => (draftNote ? relatedNotes(draftNote, notes, 4) : []), [draftNote, notes]);
@@ -301,7 +321,68 @@ export default function App() {
   // New notes start on the current app theme; the editor's theme picker is
   // right there to change it before saving (one tap, or ignore and write).
   function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditorError(''); setEditing(createNote({ color: 'sakura', theme: themeId })); }
-  function openNote(note) { openerRef.current = document.activeElement; setPreview(false); setEditorError(''); setEditing({ ...note, tags: note.tags.join(', ') }); }
+  function openNote(note) {
+    if (note.locked && !unlocked.has(note.id)) { setLockPrompt(note); setLockMode('pattern'); return; }
+    openerRef.current = document.activeElement; setPreview(false); setEditorError(''); setEditing({ ...note, tags: note.tags.join(', ') });
+  }
+  async function verifyLock(secret) {
+    const stored = safeGet(localStorage, 'quick-note-app:lock-hash:v1').value;
+    if (!stored) { showToast('No pattern/PIN set yet — set one in the editor lock section.', 'error'); return; }
+    const hash = await hashSecret(secret, 'quick-note-lock');
+    if (hash === stored && lockPrompt) {
+      setUnlocked((prev) => new Set(prev).add(lockPrompt.id));
+      setEditing({ ...lockPrompt, tags: lockPrompt.tags.join(', ') }); setLockPrompt(null);
+    } else showToast('Wrong pattern/PIN — note stays locked.', 'error');
+  }
+  async function setLockSecret(secret) {
+    safeSet(localStorage, 'quick-note-app:lock-hash:v1', await hashSecret(secret, 'quick-note-lock'));
+    showToast('Lock pattern/PIN saved on this device only. 🔒');
+  }
+  useEffect(() => {
+    const tick = () => {
+      for (const n of dueReminders(notes, Date.now())) {
+        if ('Notification' in window && Notification.permission === 'granted') new Notification('⏰ Quick Note reminder', { body: n.locked ? 'Locked note reminder' : (n.title || n.body.slice(0, 80)) });
+        showToast('⏰ Reminder: ' + (n.locked ? 'Locked note' : (n.title || 'Note')));
+        setNotes((prev) => updateNote(prev, n.id, { reminderDone: true }));
+      }
+    };
+    const id = setInterval(tick, 30000); tick(); return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes]);
+  function download(name, content, type = 'text/plain') { const url = URL.createObjectURL(new Blob([content], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 500); }
+  function handleExport(kind) {
+    if (kind === 'json') return exportNotes();
+    if (kind === 'text') return download('quick-notes.txt', exportText(notes));
+    if (kind === 'csv') return download('quick-notes.csv', exportCSV(notes), 'text/csv');
+    if (kind === 'themes') return download('quick-note-themes.json', exportThemesJSON(THEMES, { themeId, themePhotoChoice, themeArtChoice }), 'application/json');
+    if (kind === 'images') {
+      const imgs = collectExportImages(notes);
+      if (!imgs.length) { showToast('No note photos to export yet.', 'error'); return; }
+      imgs.forEach((im, i) => { const a = document.createElement('a'); a.href = im.src; a.download = 'note-photo-' + (i + 1) + '.jpg'; a.click(); });
+      showToast('Exporting ' + imgs.length + ' photo(s).');
+    }
+  }
+  async function handleSync(action) {
+    if (!syncBase.trim()) { setSyncStatus('Enter the deployed backend URL first (Render URL). Notes stay local until then.'); return; }
+    safeSet(localStorage, 'quick-note-app:sync-base:v1', syncBase.trim());
+    const client = createSyncClient({ baseUrl: syncBase.trim() });
+    try {
+      setSyncStatus('Working…');
+      if (action === 'register') await client.register(syncEmail, syncPassword);
+      if (action === 'login' || action === 'register') await client.login(syncEmail, syncPassword);
+      if (action === 'logout') { await client.logout(); setSyncStatus('Signed out. Notes remain on this device.'); return; }
+      const result = await client.syncNow(notes.filter((n) => !n.locked));
+      if (result?.notes) setNotes((prev) => { const locked = prev.filter((n) => n.locked); const ids = new Set(result.notes.map((n) => n.id)); return [...result.notes.map((n) => createNote(n)), ...locked.filter((n) => !ids.has(n.id))]; });
+      setSyncStatus('Synced ✓');
+    } catch (e) { setSyncStatus('Sync failed: ' + (e.message || e) + ' — notes are safe on this device.'); }
+  }
+  async function attachPhotos(files) {
+    if (!editing || !files?.length) return;
+    const added = [];
+    for (const f of [...files].slice(0, 6)) { const r = await processImageFile(f); if (r.ok) added.push({ src: r.dataUrl, caption: f.name.replace(/.[^.]+$/, '') }); }
+    if (added.length) setEditing({ ...editing, photos: [...(editing.photos || []), ...added].slice(0, 12) });
+    showToast(added.length ? added.length + ' photo(s) added to note 📷' : 'Could not add that photo.');
+  }
   function closeEditor() {
     if (!editing || editorClosing) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setEditing(null); openerRef.current?.focus?.(); return; }
@@ -326,7 +407,7 @@ export default function App() {
   function quickCapture(e) {
     e.preventDefault();
     const text = quick.trim(); if (!text) return;
-    setNotes((prev) => [createNote({ title: text, body: '', theme: quickTheme }), ...prev]);
+    setNotes((prev) => [createNote({ title: text, body: '', theme: quickTheme, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...prev]);
     setQuick(''); setView('notes'); powerUp('Captured — power up! ✦');
   }
   function saveDraft() {
@@ -424,15 +505,11 @@ export default function App() {
   });
 
   const emptyText = query || tag ? 'No notes match that search.'
-    : view === 'trash' ? 'Trash is empty. Clean sweep, hero!'
+    : view === 'trash' ? 'Trash is empty'
     : view === 'archive' ? 'Nothing archived yet.'
     : view === 'pinned' ? 'No pinned notes yet.'
-    : 'No notes yet — your first adventure page awaits!';
-  const emptyHint = query || tag ? 'Try another keyword, or clear the search and tag filter.'
-    : view === 'archive' ? 'Archive a note from its card and old quests will rest here.'
-    : view === 'pinned' ? 'Pin an important note from its card and it will wait for you here.'
-    : view === 'trash' ? 'Trashed notes land here before they are gone for good.'
-    : 'Type one line in quick capture above and press Enter — that is all it takes.';
+    : 'No notes yet';
+  const emptyHint = '';
   const heroMood = expressionForState({ toastMood: toast?.mood, isEmpty: visible.length === 0, isEditing: !!editing });
   const editingTheme = editing ? resolveNoteTheme(editing, themeId) : theme;
   // Background precedence: note's own gallery photo > theme gallery photo >
@@ -495,14 +572,14 @@ export default function App() {
       {burst > 0 && <div className="burst" key={burst} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setBurst(0); }}><Burst color={theme.vars['--accent2']} variant={theme.celebration || 'burst'} /></div>}
 
       <header className="hero panel">
-        <div className="hero-mascot"><Mascot id={theme.mascot} size={118} mood={heroMood} /></div>
+        <div className="hero-mascot"><Mascot id={theme.mascot} size={64} mood={heroMood} /></div>
         <div className="hero-text">
           <h1>Quick Note <span>App</span></h1>
-          <p className="tagline">{theme.name} · with {theme.who} — {theme.desc}. Original anime-inspired art, drawn in code.</p>
+          <p className="tagline">{theme.name}</p>
           <form className="quick-capture" onSubmit={quickCapture}>
             <label className="sr-only" htmlFor="quick-capture">Quick capture a note</label>
             <input id="quick-capture" ref={quickRef} value={quick} onChange={(e) => setQuick(e.target.value)}
-              placeholder="Quick capture… type one line, press Enter" autoComplete="off" name="quick-capture" />
+              placeholder="Quick note…" autoComplete="off" name="quick-capture" />
             <button className="btn primary quick-capture-btn" type="submit">Capture</button>
             <button className="btn quick-theme-btn" type="button" aria-haspopup="true" aria-expanded={pickingQuickTheme}
               onClick={() => setPickingQuickTheme((v) => !v)}
@@ -513,26 +590,28 @@ export default function App() {
           </form>
           {pickingQuickTheme && (
             <div className="quick-theme-panel">
-              <p className="note-theme-label">Theme for this quick note — pick one, or press Enter to capture with the current choice.</p>
+              
               <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={quickTheme} label="Choose a theme for this quick note"
                 onPick={(id) => { setQuickTheme(id); setPickingQuickTheme(false); quickRef.current?.focus(); }} />
             </div>
           )}
           <div className="hero-actions">
-            <button className="btn primary" onClick={newNote}>＋ New note <kbd>Ctrl+N</kbd></button>
-            <button className="btn" onClick={exportNotes}>⬇ Export JSON</button>
-            <button className="btn" disabled={importing} aria-busy={importing} onClick={() => fileRef.current?.click()}>{importing ? 'Importing…' : '⬆ Import JSON'}</button>
+            <button className="btn primary" onClick={newNote}>＋ New note</button>
+            <details className="more-menu"><summary className="btn">⋯ More</summary><div className="more-menu-body">
+            <button className="btn" onClick={exportNotes}>⬇ Export</button>
+            <button className="btn" disabled={importing} aria-busy={importing} onClick={() => fileRef.current?.click()}>{importing ? 'Importing…' : '⬆ Import'}</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="Import notes JSON file" onChange={(e) => { importNotes(e.target.files[0]); e.target.value = ''; }} />
             <button className="btn" type="button" aria-pressed={particlesPaused}
               onClick={() => setParticlesPaused((v) => !v)}
               title="Pause or resume the ambient particle background and idle motion">
-              {particlesPaused ? '▶ Resume particles' : '⏸ Pause particles'}
+              {particlesPaused ? '▶ Motion' : '⏸ Motion'}
             </button>
             <button className="btn" type="button" aria-pressed={bgMode === 'photo'}
               onClick={() => setBgMode((m) => (m === 'designer' ? 'photo' : 'designer'))}
               title="Theme background: designer's own artwork (default) or the free-licence photo alternate">
-              {bgMode === 'designer' ? '🎨 Designer art' : '📷 Photo bg'}
+              {bgMode === 'designer' ? '🎨 Art' : '📷 Photo'}
             </button>
+            </div></details>
           </div>
           {recovery?.rawBackup && (
             <p className="recovery-banner" role="alert">
@@ -540,14 +619,6 @@ export default function App() {
               <button className="btn small" type="button" onClick={downloadRecovery}>Download recovery copy</button>
             </p>
           )}
-        </div>
-        <div className="theme-picker" role="radiogroup" aria-label="Choose a mascot theme"
-          onKeyDown={(e) => radioKeyNav(e, THEMES.map((t) => t.id), themeId, switchTheme)}>
-          {THEMES.map((t) => (
-            <button key={t.id} role="radio" aria-checked={t.id === themeId} tabIndex={t.id === themeId ? 0 : -1} className={`theme-chip${t.id === themeId ? ' active' : ''}`} onClick={() => switchTheme(t.id)} title={`${t.name} — ${t.who}`}>
-              <Mascot id={t.mascot} size={44} decorative /><span>{t.name}</span>
-            </button>
-          ))}
         </div>
       </header>
 
@@ -557,8 +628,8 @@ export default function App() {
             <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label} <b>{counts[id]}</b></button>
           ))}
         </div>
-        <label className="search"><span aria-hidden="true">🔍</span> <input ref={searchRef} type="search" name="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, body, tags… (Ctrl+K)" aria-label="Search notes" /></label>
-        <span className="result-count" aria-live="polite">{visible.length} shown{query.trim() ? ' · smart ranking (on-device)' : ''}</span>
+        <label className="search"><span aria-hidden="true">🔍</span> <input ref={searchRef} type="search" name="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" aria-label="Search notes" /></label>
+        
         <label className="sort">Sort
           <select name="sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort notes">
             {Object.entries(SORT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -566,6 +637,14 @@ export default function App() {
         </label>
       </nav>
 
+      <div className="category-tabs" role="tablist" aria-label="Note categories">
+        {CATEGORIES.map((c) => <button key={c} role="tab" aria-selected={category === c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}
+        <span className="view-toggle" role="group" aria-label="Home layout">
+          <button className={layout === 'grid' ? 'active' : ''} aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}>▦ Cards</button>
+          <button className={layout === 'sticky' ? 'active' : ''} aria-pressed={layout === 'sticky'} onClick={() => setLayout('sticky')}>🗒 Sticky</button>
+        </span>
+        <button onClick={() => setDrawerOpen(true)}>☰ {channel}</button>
+      </div>
       {tags.length > 0 && (
         <div className="tagbar" role="group" aria-label="Filter by tag">
           <button className={!tag ? 'chip active' : 'chip'} aria-pressed={!tag} onClick={() => setTag('')}>All tags</button>
@@ -575,17 +654,32 @@ export default function App() {
         </div>
       )}
 
+      {screen === 'calendar' && <section className="panel screen-panel"><h2>📅 Calendar</h2><CalendarView notes={notes.filter((n) => !n.trashed)} monthCursor={monthCursor} setMonthCursor={setMonthCursor} onOpen={openNote} onToggleCheck={(note, itemIndex, item, nextBody) => setNotes((p) => updateNote(p, note.id, { body: nextBody ?? toggleChecklist(note.body, item?.lineIndex ?? itemIndex) }))} /></section>}
+      {screen === 'chat' && <section className="panel screen-panel"><h2>💬 Chat capture · {channel}</h2><ChatCapture notes={visible} onOpen={openNote} onSend={(text) => { setNotes((p) => [createNote({ title: '', body: text, theme: themeId, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...p]); powerUp('Sent to notes ✦'); }} /></section>}
+      {screen === 'journal' && <section className="panel screen-panel"><h2>📔 Journal</h2><JournalView notes={notes.filter((n) => !n.trashed && !n.archived)} onOpen={openNote} /></section>}
+      {screen === 'themes' && <section className="panel screen-panel"><h2>🎨 Custom themes</h2><ThemePreviewGrid themes={THEMES} activeId={themeId} onPick={(id) => switchTheme(id)} /></section>}
+      {screen === 'export' && <section className="panel screen-panel"><h2>⬇ Export &amp; sync</h2>
+        <ExportScreen counts={{ notes: notes.length, images: collectExportImages(notes).length, themes: THEMES.length }} onExport={handleExport} onImport={(file) => importNotes(file)} syncPanel={(
+          <div className="sync-box"><h3>☁️ Sync on all devices</h3><p>{syncStatus}</p>
+            <input aria-label="Sync server URL" placeholder="Backend URL (e.g. https://quick-note-api.onrender.com)" value={syncBase} onChange={(e) => setSyncBase(e.target.value)} />
+            <input aria-label="Sync email" type="email" placeholder="Email" value={syncEmail} onChange={(e) => setSyncEmail(e.target.value)} />
+            <input aria-label="Sync password" type="password" placeholder="Password" value={syncPassword} onChange={(e) => setSyncPassword(e.target.value)} />
+            <div className="hero-actions"><button className="btn" onClick={() => handleSync('register')}>Create account + sync</button><button className="btn primary" onClick={() => handleSync('login')}>Sign in + sync</button><button className="btn" onClick={() => handleSync('sync')}>Sync now</button><button className="btn" onClick={() => handleSync('logout')}>Sign out</button></div>
+            <p>Locked notes never sync.</p>
+          </div>)} />
+      </section>}
+      {screen === 'notes' && (<>
       <main id="notes-main" tabIndex={-1}>
         {visible.length === 0 ? (
           <section className="empty panel view-enter" key={view}>
             <Mascot id={theme.mascot} size={140} mood="empty" />
             <h2>{emptyText}</h2>
-            <p className="empty-hint">{emptyHint}</p>
+            
             {(query || tag) && <button className="btn primary" onClick={() => { setQuery(''); setTag(''); searchRef.current?.focus(); }}>Clear search &amp; tag</button>}
             {view === 'pinned' && !query && !tag && <button className="btn primary" onClick={() => setView('notes')}>Browse all notes</button>}
             {view === 'notes' && !query && !tag && <>
               <button className="btn primary" onClick={newNote}>Write your first note</button>
-              <p className="empty-starters-label">Or start from a spark — one tap fills quick capture:</p>
+              <p className="empty-starters-label"></p>
               <div className="empty-starters">
                 {['Today I learned…', 'Idea: ', 'Remember to…'].map((prompt) => (
                   <button key={prompt} className="chip" type="button"
@@ -595,7 +689,7 @@ export default function App() {
             </>}
           </section>
         ) : (
-          <section className="grid view-enter" key={view}>
+          <section className={`grid view-enter${layout === 'sticky' ? ' sticky' : ''}`} key={view + layout}>
             {visible.map((note, i) => { const nt = note.theme ? themeById(note.theme) : null;
               const cardCustom = (note.bgCustom && customBgs[noteBgKey(note.id)]) || (nt && customBgs[themeBgKey(nt.id)]) || null;
               const cardBgSettings = normalizeBgSettings(
@@ -621,7 +715,14 @@ export default function App() {
                   {nt && <span className="card-theme-badge" title={`${nt.name} theme — with ${nt.who}`}><Mascot id={nt.mascot} size={34} decorative /><span>{nt.name}</span></span>}
                   {note.pinned && <span className="pin-badge" role="img" aria-label="Pinned">📌</span>}
                 </div>
-                <div className="card-body" dangerouslySetInnerHTML={{ __html: renderMarkdownLite(note.body) || '<p><em>No content yet.</em></p>' }} />
+                <div className="card-meta-row"><span>{note.category}</span><span>#{note.channel}</span>{note.reminderAt && <span>⏰ {new Date(note.reminderAt).toLocaleString()}</span>}{note.locked && <span>🔒 Locked</span>}</div>
+                {note.locked && !unlocked.has(note.id)
+                  ? <div className="card-body locked-mask" aria-label="Locked note content hidden">••••••••••••••••••••<br />••••••••••••<br /><button className="btn small" onClick={() => openNote(note)}>🔒 Unlock</button></div>
+                  : <>
+                    {parseChecklist(note.body).length > 0 && <ul className="card-checklist">{parseChecklist(note.body).slice(0, 6).map((item) => <li key={item.lineIndex}><label className={item.done ? 'done' : ''}><input type="checkbox" checked={item.done} onChange={() => setNotes((p) => updateNote(p, note.id, { body: toggleChecklist(note.body, item.lineIndex) }))} />{item.text}</label></li>)}</ul>}
+                    <div className="card-body" dangerouslySetInnerHTML={{ __html: renderMarkdownLite(note.body) || '<p><em>No content yet.</em></p>' }} />
+                    {note.photos?.length > 0 && <div className="card-photos">{note.photos.map((ph, i) => <figure key={i}><img src={ph.src} alt={ph.caption || 'Note photo'} loading="lazy" />{ph.caption && <figcaption>{ph.caption}</figcaption>}</figure>)}</div>}
+                  </>}
                 {note.tags.length > 0 && <div className="card-tags">{note.tags.map((t) => <button key={t} aria-label={`Filter by tag ${t}`} onClick={() => setTag(t)}>#{t}</button>)}</div>}
                 <footer>
                   <span>{fmtDate(note.updatedAt)} · {wordCount(note.body)} words</span>
@@ -644,12 +745,9 @@ export default function App() {
             ); })}
           </section>
         )}
-      </main>
+      </main></>)}
 
-      <footer className="app-footer panel">
-        <span>⌨️ <kbd>Ctrl+K</kbd> search · <kbd>Ctrl+N</kbd> new · <kbd>Ctrl+S</kbd> save · <kbd>Esc</kbd> close</span>
-        <span>Notes live in your browser (localStorage). All mascots & scenes are original SVG/CSS art inspired by anime tropes — no copyrighted characters or clips.</span>
-      </footer>
+      <footer className="app-footer panel"><span>Quick Note · {theme.name}</span></footer>
 
       {editing && (
         <div className={`modal-backdrop${editorClosing ? ' backdrop-closing' : ''}`} onClick={closeEditor}>
@@ -676,11 +774,11 @@ export default function App() {
               <button className="btn ghost" onClick={closeEditor} aria-label="Close editor">✖</button>
             </div>
             {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
-            <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
+            <details className="more-options"><summary>⚙️ Options · {editing.theme ? editingTheme.name : theme.name}</summary>
             <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="custom-bg-box">
               {hasDesignerArt(editingTheme.id) && (<>
-              <p className="note-theme-label">🎨 Designer art — {editingTheme.name} ke liye approved designer images. Ek chuno (scope neeche: sirf ye note / poori theme); gallery photo sabse upar rahega.</p>
+              <p className="note-theme-label">🎨 Art</p>
               <div className="photo-library-strip" role="radiogroup" aria-label={`Choose designer art for ${editingTheme.name}`}>
                 {artForTheme(editingTheme.id).map((a) => {
                   const current = editing.bgArtId || themeArtChoice[editingTheme.id];
@@ -719,7 +817,7 @@ export default function App() {
                 })()}
               </div>
               </>)}
-              <p className="note-theme-label">📷 Free photo library — {editingTheme.name} ke liye {photosForTheme(editingTheme.id).length} copyright-free photos. Ek chuno (scope neeche: sirf ye note / poori theme); designer art default rahega, gallery photo sabse upar.</p>
+              <p className="note-theme-label">📷 Photos</p>
               <div className="photo-library-strip" role="radiogroup" aria-label={`Choose a free library photo for ${editingTheme.name}`}>
                 {photosForTheme(editingTheme.id).map((p) => {
                   const active = (editing.bgPhotoId || themePhotoChoice[editingTheme.id]) === p.id
@@ -742,17 +840,17 @@ export default function App() {
               {(() => { const cur = resolvePhoto(editingTheme.id, editing.bgPhotoId || themePhotoChoice[editingTheme.id]); return cur ? (
                 <p className="photo-library-credit">Photo: <a href={cur.sourceUrl} target="_blank" rel="noreferrer">{cur.title}</a> — {cur.photographer} · {cur.source} · {cur.licence}</p>
               ) : null; })()}
-              <p className="note-theme-label">🖼 Apni photo background — gallery se apni image lagao. Photo sirf is device par rahegi, kahin upload nahi hogi.</p>
+              <p className="note-theme-label">🖼 Background</p>
               <div className="custom-bg-row">
                 <div className="custom-bg-scope" role="radiogroup" aria-label="Apply background to">
-                  <button type="button" role="radio" aria-checked={bgScope === 'note'} className={`chip${bgScope === 'note' ? ' active' : ''}`} onClick={() => setBgScope('note')}>Sirf ye note</button>
-                  <button type="button" role="radio" aria-checked={bgScope === 'theme'} className={`chip${bgScope === 'theme' ? ' active' : ''}`} onClick={() => setBgScope('theme')}>Poori {editingTheme.name} theme</button>
+                  <button type="button" role="radio" aria-checked={bgScope === 'note'} className={`chip${bgScope === 'note' ? ' active' : ''}`} onClick={() => setBgScope('note')}>This note</button>
+                  <button type="button" role="radio" aria-checked={bgScope === 'theme'} className={`chip${bgScope === 'theme' ? ' active' : ''}`} onClick={() => setBgScope('theme')}>Whole theme</button>
                 </div>
-                <button type="button" className="btn small" onClick={() => bgFileRef.current?.click()}>📷 Gallery se photo chuno</button>
+                <button type="button" className="btn small" onClick={() => bgFileRef.current?.click()}>📷 Gallery</button>
                 <input ref={bgFileRef} type="file" accept="image/*" className="sr-only" aria-label="Choose a background photo from your gallery"
                   onChange={(e) => { pickCustomBg(e.target.files?.[0]); e.target.value = ''; }} />
                 {((bgScope === 'note' && editing.bgCustom) || (bgScope === 'theme' && customBgs[themeBgKey(editingTheme.id)])) && (
-                  <button type="button" className="btn small ghost" onClick={removeCustomBg}>Background hatao</button>
+                  <button type="button" className="btn small ghost" onClick={removeCustomBg}>Remove</button>
                 )}
               </div>
               {editingCustomBg && (
@@ -766,6 +864,7 @@ export default function App() {
                 </label>
               )}
             </div>
+            </details>
             <div className="editor-tools">
               <div className="color-row" role="radiogroup" aria-label="Note colour"
                 onKeyDown={(e) => radioKeyNav(e, NOTE_COLORS, editing.color, (c) => setEditing({ ...editing, color: c }))}>
@@ -781,14 +880,29 @@ export default function App() {
               ? <div className="preview card-body" dangerouslySetInnerHTML={{ __html: renderMarkdownLite(editing.body) || '<p><em>Nothing to preview yet.</em></p>' }} />
               : <textarea ref={bodyRef} value={editing.body} rows={10} aria-label="Note body" name="body"
                   aria-invalid={Boolean(editorError)} aria-describedby={editorError ? 'editor-error' : undefined}
-                  placeholder={'Write here… Markdown-lite works:\n**bold**  *italic*  `code`\n# Heading\n- list item\n- [ ] task'}
+                  placeholder={'Write…' }
                   onChange={(e) => { setEditorError(''); setEditing({ ...editing, body: e.target.value }); }} />}
-            <label className="tags-input">Tags (comma separated)
+            <div className="editor-fields">
+              <label>Category<select value={editing.category || 'Personal'} onChange={(e) => setEditing({ ...editing, category: e.target.value })}><option>Personal</option><option>Work</option><option>Other</option></select></label>
+              <label>Channel<select value={editing.channel || 'Notes'} onChange={(e) => setEditing({ ...editing, channel: e.target.value })}>{channels.map((c) => <option key={c.name || c} value={c.name || c}>{c.icon || ''} {c.name || c}</option>)}</select></label>
+              <label>⏰ Reminder<input type="datetime-local" value={editing.reminderAt ? new Date(editing.reminderAt - new Date(editing.reminderAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} onChange={(e) => { const v = e.target.value ? new Date(e.target.value).getTime() : null; setEditing({ ...editing, reminderAt: v, reminderDone: false }); if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }} /></label>
+              <label>🔒 Lock note<span><input type="checkbox" checked={Boolean(editing.locked)} onChange={(e) => setEditing({ ...editing, locked: e.target.checked })} /> Pattern/PIN required to open</span></label>
+            </div>
+            {editing.locked && <div className="custom-bg-box"><p className="note-theme-label">🔒 Pattern / PIN</p>
+              <PatternLock title="Set lock pattern" onComplete={(seq) => { if (isValidPattern(seq)) setLockSecret(seq.join('-')); else showToast('Pattern needs at least 4 dots.', 'error'); }} onCancel={() => {}} />
+              <PinPad onSubmit={(pin) => setLockSecret('pin:' + pin)} onCancel={() => {}} /></div>}
+            <div className="custom-bg-box" onPaste={(e) => { const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); attachPhotos(files); } }}>
+              <p className="note-theme-label">📷 Photos · paste works</p>
+              <button type="button" className="btn small" onClick={() => photoFileRef.current?.click()}>📷 Add photo</button>
+              <input ref={photoFileRef} type="file" accept="image/*" multiple className="sr-only" aria-label="Add photos to note" onChange={(e) => { attachPhotos(e.target.files); e.target.value = ''; }} />
+              {editing.photos?.length > 0 && <div className="card-photos">{editing.photos.map((ph, i) => <figure key={i}><img src={ph.src} alt={ph.caption || 'Note photo'} /><figcaption><input aria-label="Photo caption" value={ph.caption} onChange={(e) => setEditing({ ...editing, photos: editing.photos.map((x, j) => j === i ? { ...x, caption: e.target.value } : x) })} /><button type="button" className="btn small ghost" aria-label="Remove photo" onClick={() => setEditing({ ...editing, photos: editing.photos.filter((_, j) => j !== i) })}>✖</button></figcaption></figure>)}</div>}
+            </div>
+            <label className="tags-input">Tags
               <input value={editing.tags} name="tags" autoComplete="off" placeholder="ideas, study, story" onChange={(e) => setEditing({ ...editing, tags: e.target.value })} />
             </label>
             {tagSuggestions.length > 0 && (
               <div className="smart-box">
-                <p className="smart-label">✦ Smart suggestions (on-device) <span>from your own notes — nothing leaves this browser</span></p>
+                <p className="smart-label">✦ Tags</p>
                 <div className="smart-chips">
                   {tagSuggestions.map(({ tag: t, reason }) => (
                     <button key={t} type="button" className="chip smart-chip" title={reason}
@@ -799,7 +913,7 @@ export default function App() {
             )}
             {related.length > 0 && (
               <div className="smart-box">
-                <p className="smart-label">🔗 Related notes <span>smart suggestions (on-device)</span></p>
+                <p className="smart-label">🔗 Related</p>
                 <ul className="related-list">
                   {related.map(({ note: rel, reason }) => (
                     <li key={rel.id}>
@@ -815,13 +929,26 @@ export default function App() {
             )}
             <div className="modal-actions">
               <label className="pin-toggle"><input type="checkbox" checked={editing.pinned} onChange={(e) => setEditing({ ...editing, pinned: e.target.checked })} /> 📌 Pin this note</label>
-              <button className="btn" onClick={closeEditor}>Cancel (Esc)</button>
-              <button className="btn primary" onClick={saveDraft}>💾 Save (Ctrl+S)</button>
+              <button className="btn" onClick={closeEditor}>Cancel</button>
+              <button className="btn primary" onClick={saveDraft}>💾 Save</button>
             </div>
           </section>
         </div>
       )}
 
+      <ChannelsDrawer open={drawerOpen} channels={channels} active={channel} counts={Object.fromEntries(channels.map((c) => { const n = c.name || c; return [n, notes.filter((x) => x.channel === n && !x.trashed).length]; }))} onClose={() => setDrawerOpen(false)} onPick={(name) => { setChannel(name); setDrawerOpen(false); setScreen('notes'); }} onAdd={(name) => setChannels((prev) => addChannel(prev, name))} />
+      {lockPrompt && <div className="modal-backdrop"><section className="modal panel" role="dialog" aria-modal="true" aria-label="Unlock note">
+        <h2>🔒 {lockPrompt.title || 'Locked note'}</h2><p>Draw your pattern to unlock.</p>
+        {lockMode === 'pattern' ? <PatternLock title="Draw a lock pattern" onComplete={(seq) => verifyLock(seq.join('-'))} onCancel={() => setLockPrompt(null)} />
+          : <PinPad onSubmit={(pin) => verifyLock('pin:' + pin)} onCancel={() => setLockPrompt(null)} />}
+        <button className="btn" onClick={() => setLockMode(lockMode === 'pattern' ? 'pin' : 'pattern')}>{lockMode === 'pattern' ? 'Use PIN instead' : 'Use pattern instead'}</button>
+      </section></div>}
+      <button className="fab" aria-label="New note" onClick={newNote}>✏️</button>
+      <nav className="bottom-nav" aria-label="Main">
+        {[['notes', '📓 Notes'], ['calendar', '📅 Calendar'], ['chat', '💬 Chat'], ['journal', '📔 Journal'], ['themes', '🎨 Themes'], ['export', '⬇ Export']].map(([id, label]) => (
+          <button key={id} className={screen === id ? 'active' : ''} aria-current={screen === id ? 'page' : undefined} onClick={() => setScreen(id)}>{label}</button>))}
+        <button onClick={() => setDrawerOpen(true)}>☰ Channels</button>
+      </nav>
       <div aria-live={toast?.mood === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
         {toast && (
           <div className={`toast toast-${toast.mood}`} key={toast.key} role={toast.mood === 'error' ? 'alert' : 'status'}>

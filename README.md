@@ -209,3 +209,40 @@ notes) and save under `docs/screenshots/`:
 8. `08-mobile-grid.png` + `09-mobile-editor.png` — mobile layouts.
 9. `demo.gif` (≤15s, ≤5 MB) — Ctrl+N quick capture → markdown note → pin →
    search finds it. Record from the real app only.
+
+## Note-app feature set (31 Dec 2026)
+
+Inspired by features Divit saw in other note apps, implemented in this
+app's own design (no third-party branding or assets):
+
+- Colourful cards with left colour bar, category tabs
+  (All/Personal/Work/Other), pinned indicator, interactive checklist
+  preview, lock icon + masked content, bottom navigation
+  (Notes/Calendar/Chat/Journal/Themes/Export/Channels) and a floating
+  new-note button; sticky-note masonry home layout toggle.
+- Note lock: 3×3 pattern (at least 4 dots) with PIN fallback; the
+  pattern/PIN verifier is stored hashed (SHA-256) on-device only, never
+  in exports or sync. Locked notes are masked in cards, chat, journal,
+  calendar and every export, and never sync.
+- Calendar month view with notes/reminders on dates and a today list
+  with times and checklist checkboxes.
+- Reminders per note (date/time) with browser Notification API when
+  permitted and an in-app toast fallback.
+- Chat-style quick capture (message input + send button, colour-bar
+  bubbles) and a journal view grouped by date.
+- Channels/topics (Notes, To Do, Journal, Groceries, …) in a drawer;
+  users can add their own channel.
+- Checklists with strikethrough done items, toggleable from cards and
+  the calendar.
+- Add photos fast from the gallery or clipboard paste into a note, with
+  editable captions (compressed on-device).
+- Export: JSON backup, plain text, CSV spreadsheet, note images, and
+  themes; JSON import (validated) plus text import helper.
+- Sync on all devices: login/register + delta sync client wired to the
+  existing backend (`src/sync.js`, auth + bulk/delta endpoints). It goes
+  live when the backend is deployed and its URL is entered in
+  Export & sync; until then notes stay safely on-device. Server-accepted
+  fields only are sent — photos, lock state, category/channel/reminders
+  and custom backgrounds stay local.
+- Custom themes: 17-theme preview grid (Themes tab) on top of the
+  existing per-note themes, designer artwork and photo library.
