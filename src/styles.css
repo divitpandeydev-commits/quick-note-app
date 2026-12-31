@@ -590,3 +590,12 @@ html{-webkit-text-size-adjust:100%}
 .note-theme-option.has-art .mascot{margin-top:-16px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
 .scene-thumb{background:linear-gradient(150deg,var(--bg2),var(--bg3))}
 @media (prefers-reduced-motion:reduce){.app-scene,.card-scene,.editor-scene{opacity:.4}}
+
+/* Free photo library strip (editor) */
+.photo-library-strip{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 10px;scrollbar-width:thin}
+.photo-library-thumb{flex:0 0 auto;width:84px;height:60px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:var(--panel);cursor:pointer}
+.photo-library-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-library-thumb.active{border-color:var(--accent);outline:2px solid var(--focus);outline-offset:1px}
+.photo-library-thumb:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.photo-library-credit{font-size:.82rem;color:var(--muted);margin:0 0 10px}
+.photo-library-credit a{color:inherit;text-decoration:underline}

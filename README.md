@@ -101,15 +101,15 @@ peacock feather fan, sunrise over ghat steps with boats and floating
 diyas. Text contrast stays ≥4.5:1 over theme grounds and overlays
 (test-enforced).
 
-**Optional photo alternate:** 16 of the 17 themes also carry a
-free-licence (Pexels License) photograph. It is NOT the default — tap
-“🎨 Designer art / 📷 Photo bg” in the header to switch between the
-designer's artwork and the photo (choice persists). Photographers and
-licence evidence are credited in [CREDITS.md](CREDITS.md). Yin-Yang Dragon
-has no photo alternate (no verified free dragon photo was found), so it
-always shows its designer artwork. A user's own gallery photo still
-overrides both. No copyrighted characters or artwork are reproduced
-anywhere.
+**Optional photo library:** every theme carries a library of 4–6
+free-licence photographs (84 total, Pexels + Unsplash; Peacock Feather
+has 3 loadable options — a fourth candidate's image URL 404'd and was
+dropped). Photos are NOT the default — tap “🎨 Designer art / 📷 Photo
+bg” in the header to switch, then pick from the thumbnail strip in the
+editor (choice persists per note or per theme). Photographers, source
+pages and licences are credited in [CREDITS.md](CREDITS.md). A user's
+own gallery photo still overrides both. No copyrighted characters or
+artwork are reproduced anywhere.
 
 **Your own gallery background:** in the editor, "📷 Gallery se photo
 chuno" lets you set your own photo as the background of just that note or
@@ -122,7 +122,7 @@ falls back to its theme background on other devices).
 ## Tech stack
 
 React 18 + Vite 5. Mascots and scenes are original inline SVG/CSS in code;
-designer theme artwork is inline SVG (offline); optional photo alternates load from the Pexels CDN (see CREDITS.md).
+designer theme artwork is inline SVG (offline); optional photo library loads from the Pexels/Unsplash CDNs (see CREDITS.md).
 Fonts load from Google Fonts with system-font fallbacks, so the app still
 works offline. Note logic lives in framework-free modules (`src/store.js`,
 `src/markdown.js`) so it can be unit-tested directly.

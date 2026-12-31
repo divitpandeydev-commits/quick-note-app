@@ -72,11 +72,9 @@ test('resolveNoteTheme: note theme wins, null/unknown follows global', () => {
 
 test('optional photo alternates keep text contrast via overlay', () => {
   const photo = THEMES.filter((x) => x.vars['--photo-image']);
-  // 16 of 17 themes carry a verified free-licence photo as an OPTIONAL
+  // All 17 themes carry a free-licence photo library as an OPTIONAL
   // alternate; the default image is the designer's own artwork (below).
-  // Yin-yang-dragon has no photo alternate (no verified free dragon photo).
-  assert.deepEqual(photo.map((x) => x.id),
-    THEMES.map((x) => x.id).filter((id) => id !== 'yin-yang-dragon'));
+  assert.deepEqual(photo.map((x) => x.id), THEMES.map((x) => x.id));
   for (const th of photo) {
     const m = th.vars['--bg-overlay'].match(/rgba\((\d+),(\d+),(\d+),([\d.]+)\)/);
     assert.ok(m, th.id + ' overlay');
@@ -125,10 +123,8 @@ test('designer artwork is the default image for every theme', async () => {
 });
 
 test('photo alternates carry a thumbnail-ready image plus contrast overlay', () => {
-  for (const t of THEMES.filter((x) => x.id !== 'yin-yang-dragon')) {
+  for (const t of THEMES) {
     assert.match(t.vars['--photo-image'], /^url\('https:\/\/images\.pexels\.com\//, t.id);
     assert.match(t.vars['--bg-overlay'], /^rgba\(/, t.id);
   }
-  const dragon = THEMES.find((x) => x.id === 'yin-yang-dragon');
-  assert.equal(dragon.vars['--photo-image'], undefined, 'yin-yang-dragon uses its drawn scene');
 });

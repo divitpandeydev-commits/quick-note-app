@@ -7,12 +7,14 @@ import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
 import { expressionForState } from './expression.js';
 import { ThemeScene } from './scenes.jsx';
+import { photosForTheme, resolvePhoto } from './photoLibrary.js';
 import { loadAllCustomBgs, saveCustomBg, deleteCustomBg, processImageFile, noteBgKey, themeBgKey, overlayRgba, clampOverlay, defaultBgSettings, normalizeBgSettings, dragToPos, pinchZoom, previewAspect, bgImgStyle, clampZoom } from './customBg.js';
 
 const LS_NOTES = 'quick-note-app:notes:v1';
 const LS_THEME = 'quick-note-app:theme:v1';
 const LS_PARTICLES = 'quick-note-app:particles:v1';
 const LS_BG_MODE = 'quick-note-app:bg-mode:v1'; // 'designer' (default) | 'photo'
+const LS_PHOTO_CHOICE = 'quick-note-app:photo-choice:v1'; // themeId -> library photo id
 const VIEWS = [['notes', '📓 Notes'], ['pinned', '📌 Pinned'], ['archive', '🗄 Archive'], ['trash', '🗑 Trash']];
 const SORT_LABELS = { 'pinned-updated': 'Pinned, then newest', updated: 'Recently edited', created: 'Newest first', title: 'Title A–Z', words: 'Longest first' };
 
@@ -50,7 +52,7 @@ function Particles({ type, scoped = false }) {
 // Grid of all 17 themes (mascot + name + palette preview) plus a
 // "follow app theme" choice (value null). Native buttons: Tab + Enter/Space
 // work, and the current choice is announced via aria-checked.
-function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false, bgMode = 'designer' }) {
+function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false, bgMode = 'designer', themePhotoChoice = {} }) {
   const values = [null, ...THEMES.map((t) => t.id)];
   return (
     <div className={`note-theme-picker${compact ? ' compact' : ''}`} role="radiogroup" aria-label={label}
@@ -62,7 +64,7 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
         <span className="note-theme-name">App theme</span>
         <span className="note-theme-who">follows global</span>
       </button>
-      {THEMES.map((t) => { const photo = bgMode === 'photo' ? t.vars['--photo-image'] : null; return (
+      {THEMES.map((t) => { const lib = bgMode === 'photo' ? resolvePhoto(t.id, themePhotoChoice[t.id]) : null; const photo = lib ? `url('${lib.url}')` : null; return (
         <button key={t.id} type="button" role="radio" aria-checked={value === t.id} tabIndex={value === t.id ? 0 : -1}
           className={`note-theme-option${value === t.id ? ' active' : ''}${photo ? ' has-photo' : ' has-art'}`}
           style={{ ...t.vars, background: photo
@@ -168,6 +170,12 @@ export default function App() {
   // free-licence photo is an optional alternate the user can switch to.
   const [bgMode, setBgMode] = useState(
     () => (safeGet(localStorage, LS_BG_MODE).value === 'photo' ? 'photo' : 'designer'));
+  // Per-theme chosen library photo (photo mode only); per-note choice
+  // lives on the note as bgPhotoId and wins over the theme choice.
+  const [themePhotoChoice, setThemePhotoChoice] = useState(() => {
+    try { return JSON.parse(safeGet(localStorage, LS_PHOTO_CHOICE).value || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { safeSet(localStorage, LS_PHOTO_CHOICE, JSON.stringify(themePhotoChoice)); }, [themePhotoChoice]);
   const [tabHidden, setTabHidden] = useState(false);
   const [recovery] = useState(() => initialLoad);
   const [view, setView] = useState('notes');
@@ -425,7 +433,11 @@ export default function App() {
   }
   const editingOverlay = overlayRgba(editingTheme.vars['--bg1'], editing?.bgOverlay);
   const appCustomBg = customBgs[themeBgKey(theme.id)] || null;
-  const photoBg = (t) => (bgMode === 'photo' ? t.vars['--photo-image'] : null);
+  const photoBg = (t, note = null) => {
+    if (bgMode !== 'photo' || !t) return null;
+    const lib = resolvePhoto(t.id, note?.bgPhotoId || themePhotoChoice[t.id]);
+    return lib ? `url('${lib.url}')` : t.vars['--photo-image'] || null;
+  };
   const appVars = {
     ...theme.vars,
     '--bg-image': !appCustomBg && photoBg(theme) ? photoBg(theme) : 'none',
@@ -465,7 +477,7 @@ export default function App() {
           {pickingQuickTheme && (
             <div className="quick-theme-panel">
               <p className="note-theme-label">Theme for this quick note — pick one, or press Enter to capture with the current choice.</p>
-              <ThemePicker compact bgMode={bgMode} value={quickTheme} label="Choose a theme for this quick note"
+              <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={quickTheme} label="Choose a theme for this quick note"
                 onPick={(id) => { setQuickTheme(id); setPickingQuickTheme(false); quickRef.current?.focus(); }} />
             </div>
           )}
@@ -551,7 +563,7 @@ export default function App() {
               const cardCustom = (note.bgCustom && customBgs[noteBgKey(note.id)]) || (nt && customBgs[themeBgKey(nt.id)]) || null;
               const cardBgSettings = normalizeBgSettings(
                 note.bgCustom && customBgs[noteBgKey(note.id)] ? note.bgSettings : nt && themeBgSettings[nt.id]);
-              const cardPhoto = nt ? photoBg(nt) : null;
+              const cardPhoto = nt ? photoBg(nt, note) : null;
               const cardBg = cardCustom
                 ? `linear-gradient(160deg, ${nt?.vars['--bg2'] || '#222'}, ${nt?.vars['--card'] || '#333'} 72%)`
                 : cardPhoto
@@ -605,16 +617,16 @@ export default function App() {
           <section className={`modal panel modal-themed${editorClosing ? ' modal-closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
             style={{ ...editingTheme.vars, background: editingCustomBg
               ? `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`
-              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${photoBg(editingTheme) || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
+              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${photoBg(editingTheme, editing) || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
             {editingCustomBg
               ? <BgLayer src={editingCustomBg} settings={editingBgSettings} overlay={editingOverlay} />
               : <ThemeScene themeId={editingTheme.id} className="editor-scene" />}
             {ambientOn && <Particles type={editingTheme.particles} scoped />}
             <h2 id="editor-heading" className="sr-only">Note editor</h2>
-            {!editingCustomBg && photoBg(editingTheme) && (
+            {!editingCustomBg && photoBg(editingTheme, editing) && (
               <div className="editor-photo-banner" aria-hidden="true"
-                style={{ backgroundImage: photoBg(editingTheme) }} />
+                style={{ backgroundImage: photoBg(editingTheme, editing) }} />
             )}
             <div className="modal-head">
               <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
@@ -626,8 +638,31 @@ export default function App() {
             </div>
             {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
             <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
-            <ThemePicker compact bgMode={bgMode} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
+            <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="custom-bg-box">
+              <p className="note-theme-label">📷 Free photo library — {editingTheme.name} ke liye {photosForTheme(editingTheme.id).length} copyright-free photos. Ek chuno (scope neeche: sirf ye note / poori theme); designer art default rahega, gallery photo sabse upar.</p>
+              <div className="photo-library-strip" role="radiogroup" aria-label={`Choose a free library photo for ${editingTheme.name}`}>
+                {photosForTheme(editingTheme.id).map((p) => {
+                  const active = (editing.bgPhotoId || themePhotoChoice[editingTheme.id]) === p.id
+                    || (!editing.bgPhotoId && !themePhotoChoice[editingTheme.id] && photosForTheme(editingTheme.id)[0]?.id === p.id);
+                  return (
+                    <button key={p.id} type="button" role="radio" aria-checked={active}
+                      className={`photo-library-thumb${active ? ' active' : ''}`}
+                      title={`${p.title} — ${p.photographer} (${p.source}, ${p.licence})`}
+                      aria-label={`Use photo: ${p.title} by ${p.photographer}`}
+                      onClick={() => {
+                        setBgMode('photo');
+                        if (bgScope === 'theme') setThemePhotoChoice((prev) => ({ ...prev, [editingTheme.id]: p.id }));
+                        else setEditing({ ...editing, theme: editingTheme.id, bgPhotoId: p.id });
+                      }}>
+                      <img src={p.thumb} alt="" loading="lazy" />
+                    </button>
+                  );
+                })}
+              </div>
+              {(() => { const cur = resolvePhoto(editingTheme.id, editing.bgPhotoId || themePhotoChoice[editingTheme.id]); return cur ? (
+                <p className="photo-library-credit">Photo: <a href={cur.sourceUrl} target="_blank" rel="noreferrer">{cur.title}</a> — {cur.photographer} · {cur.source} · {cur.licence}</p>
+              ) : null; })()}
               <p className="note-theme-label">🖼 Apni photo background — gallery se apni image lagao. Photo sirf is device par rahegi, kahin upload nahi hogi.</p>
               <div className="custom-bg-row">
                 <div className="custom-bg-scope" role="radiogroup" aria-label="Apply background to">
