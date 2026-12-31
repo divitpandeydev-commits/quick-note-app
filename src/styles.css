@@ -599,3 +599,10 @@ html{-webkit-text-size-adjust:100%}
 .photo-library-thumb:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .photo-library-credit{font-size:.82rem;color:var(--muted);margin:0 0 10px}
 .photo-library-credit a{color:inherit;text-decoration:underline}
+
+/* Approved designer-art strip (editor): portrait thumbs for the
+   dark-cinematic images Divit approved; SVG scene tile = fallback. */
+.designer-art-thumb{width:64px;height:92px;position:relative}
+.designer-art-loading{display:flex;align-items:center;justify-content:center;height:100%;padding:6px;font-size:.72rem;color:var(--muted);text-align:center}
+.designer-art-scene{position:absolute;inset:0;overflow:hidden;background:linear-gradient(150deg,var(--bg2),var(--bg3))}
+.designer-art-scene .theme-scene{position:absolute;inset:0;width:100%;height:100%}

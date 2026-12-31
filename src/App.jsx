@@ -8,6 +8,7 @@ import { renderMarkdownLite } from './markdown.js';
 import { expressionForState } from './expression.js';
 import { ThemeScene } from './scenes.jsx';
 import { photosForTheme, resolvePhoto } from './photoLibrary.js';
+import { artForTheme, hasDesignerArt, resolveArtId, loadDesignerArt, SCENE_ART_ID } from './designerArt.js';
 import { loadAllCustomBgs, saveCustomBg, deleteCustomBg, processImageFile, noteBgKey, themeBgKey, overlayRgba, clampOverlay, defaultBgSettings, normalizeBgSettings, dragToPos, pinchZoom, previewAspect, bgImgStyle, clampZoom } from './customBg.js';
 
 const LS_NOTES = 'quick-note-app:notes:v1';
@@ -15,6 +16,7 @@ const LS_THEME = 'quick-note-app:theme:v1';
 const LS_PARTICLES = 'quick-note-app:particles:v1';
 const LS_BG_MODE = 'quick-note-app:bg-mode:v1'; // 'designer' (default) | 'photo'
 const LS_PHOTO_CHOICE = 'quick-note-app:photo-choice:v1'; // themeId -> library photo id
+const LS_ART_CHOICE = 'quick-note-app:art-choice:v1'; // themeId -> approved designer art id (or 'scene')
 const VIEWS = [['notes', '📓 Notes'], ['pinned', '📌 Pinned'], ['archive', '🗄 Archive'], ['trash', '🗑 Trash']];
 const SORT_LABELS = { 'pinned-updated': 'Pinned, then newest', updated: 'Recently edited', created: 'Newest first', title: 'Title A–Z', words: 'Longest first' };
 
@@ -176,6 +178,24 @@ export default function App() {
     try { return JSON.parse(safeGet(localStorage, LS_PHOTO_CHOICE).value || '{}'); } catch { return {}; }
   });
   useEffect(() => { safeSet(localStorage, LS_PHOTO_CHOICE, JSON.stringify(themePhotoChoice)); }, [themePhotoChoice]);
+  // Per-theme chosen approved designer image (designer mode); per-note
+  // choice lives on the note as bgArtId and wins over the theme choice.
+  // Loaded art data URLs, keyed themeId -> { artId: dataUrl }; themes
+  // without approved art (or before load / on failure) show the SVG scene.
+  const [themeArtChoice, setThemeArtChoice] = useState(() => {
+    try { return JSON.parse(safeGet(localStorage, LS_ART_CHOICE).value || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { safeSet(localStorage, LS_ART_CHOICE, JSON.stringify(themeArtChoice)); }, [themeArtChoice]);
+  const [designerArt, setDesignerArt] = useState({});
+  const artRequested = useRef(new Set());
+  function ensureDesignerArt(themeId) {
+    if (!hasDesignerArt(themeId) || artRequested.current.has(themeId)) return;
+    artRequested.current.add(themeId);
+    loadDesignerArt(themeId).then((map) => {
+      if (Object.keys(map).length) setDesignerArt((prev) => ({ ...prev, [themeId]: map }));
+      else artRequested.current.delete(themeId); // failed: scene stays, retry allowed
+    });
+  }
   const [tabHidden, setTabHidden] = useState(false);
   const [recovery] = useState(() => initialLoad);
   const [view, setView] = useState('notes');
@@ -438,16 +458,33 @@ export default function App() {
     const lib = resolvePhoto(t.id, note?.bgPhotoId || themePhotoChoice[t.id]);
     return lib ? `url('${lib.url}')` : t.vars['--photo-image'] || null;
   };
+  // Approved designer image for a theme/note in designer mode, as a CSS
+  // url(); null until its lazy chunk loads (SVG scene shows meanwhile),
+  // when the user chose the scene, or for themes without approved art.
+  const artBg = (t, note = null) => {
+    if (bgMode !== 'designer' || !t) return null;
+    const artId = resolveArtId(t.id, note?.bgArtId || themeArtChoice[t.id]);
+    const url = artId && designerArt[t.id]?.[artId];
+    return url ? `url("${url}")` : null;
+  };
+  // Fetch art chunks only for themes actually on screen.
+  useEffect(() => {
+    ensureDesignerArt(themeId);
+    if (editing) ensureDesignerArt(resolveNoteTheme(editing, themeId).id);
+    for (const n of visible) if (n.theme) ensureDesignerArt(n.theme);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeId, editing?.theme, visible]);
+  const appBgImage = !appCustomBg ? (photoBg(theme) || artBg(theme)) : null;
   const appVars = {
     ...theme.vars,
-    '--bg-image': !appCustomBg && photoBg(theme) ? photoBg(theme) : 'none',
+    '--bg-image': appBgImage || 'none',
   };
 
   return (
     <div className={`app${particlesPaused ? ' motion-paused' : ''}`} style={appVars} data-theme={theme.id}>
       {appCustomBg
         ? <BgLayer src={appCustomBg} settings={themeBgSettings[theme.id]} overlay={overlayRgba(theme.vars['--bg1'], 0.82)} />
-        : <ThemeScene themeId={theme.id} className="app-scene" />}
+        : !artBg(theme) && <ThemeScene themeId={theme.id} className="app-scene" />}
       <a className="skip-link" href="#notes-main">Skip to notes</a>
       {ambientOn && <Particles type={theme.particles} />}
       {ambientOn && <div className="speedlines" aria-hidden="true" />}
@@ -564,10 +601,12 @@ export default function App() {
               const cardBgSettings = normalizeBgSettings(
                 note.bgCustom && customBgs[noteBgKey(note.id)] ? note.bgSettings : nt && themeBgSettings[nt.id]);
               const cardPhoto = nt ? photoBg(nt, note) : null;
+              const cardArt = nt ? artBg(nt, note) : null;
+              const cardImage = cardPhoto || cardArt;
               const cardBg = cardCustom
                 ? `linear-gradient(160deg, ${nt?.vars['--bg2'] || '#222'}, ${nt?.vars['--card'] || '#333'} 72%)`
-                : cardPhoto
-                  ? `linear-gradient(${nt.vars['--bg-overlay']}, ${nt.vars['--bg-overlay']}), ${cardPhoto} center/cover no-repeat, linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`
+                : cardImage
+                  ? `linear-gradient(${nt.vars['--bg-overlay']}, ${nt.vars['--bg-overlay']}), ${cardImage} center/cover no-repeat, linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`
                   : nt ? `linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)` : undefined;
               return (
               <article key={note.id} className={`card color-${note.color}${nt ? ' card-themed' : ''}`}
@@ -576,7 +615,7 @@ export default function App() {
                   : { animationDelay: `${Math.min(i, 8) * 30}ms` }}>
                 {cardCustom
                   ? <BgLayer src={cardCustom} settings={cardBgSettings} overlay={overlayRgba(nt?.vars['--bg1'], note.bgOverlay)} />
-                  : nt && !cardPhoto && <ThemeScene themeId={nt.id} className="card-scene" />}
+                  : nt && !cardImage && <ThemeScene themeId={nt.id} className="card-scene" />}
                 <div className="card-top">
                   <h2>{note.title || 'Untitled note'}</h2>
                   {nt && <span className="card-theme-badge" title={`${nt.name} theme — with ${nt.who}`}><Mascot id={nt.mascot} size={34} decorative /><span>{nt.name}</span></span>}
@@ -617,16 +656,16 @@ export default function App() {
           <section className={`modal panel modal-themed${editorClosing ? ' modal-closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
             style={{ ...editingTheme.vars, background: editingCustomBg
               ? `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`
-              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${photoBg(editingTheme, editing) || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
+              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${photoBg(editingTheme, editing) || artBg(editingTheme, editing) || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
             {editingCustomBg
               ? <BgLayer src={editingCustomBg} settings={editingBgSettings} overlay={editingOverlay} />
-              : <ThemeScene themeId={editingTheme.id} className="editor-scene" />}
+              : !artBg(editingTheme, editing) && <ThemeScene themeId={editingTheme.id} className="editor-scene" />}
             {ambientOn && <Particles type={editingTheme.particles} scoped />}
             <h2 id="editor-heading" className="sr-only">Note editor</h2>
-            {!editingCustomBg && photoBg(editingTheme, editing) && (
+            {!editingCustomBg && (photoBg(editingTheme, editing) || artBg(editingTheme, editing)) && (
               <div className="editor-photo-banner" aria-hidden="true"
-                style={{ backgroundImage: photoBg(editingTheme, editing) }} />
+                style={{ backgroundImage: photoBg(editingTheme, editing) || artBg(editingTheme, editing) }} />
             )}
             <div className="modal-head">
               <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
@@ -640,6 +679,46 @@ export default function App() {
             <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
             <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="custom-bg-box">
+              {hasDesignerArt(editingTheme.id) && (<>
+              <p className="note-theme-label">🎨 Designer art — {editingTheme.name} ke liye approved designer images. Ek chuno (scope neeche: sirf ye note / poori theme); gallery photo sabse upar rahega.</p>
+              <div className="photo-library-strip" role="radiogroup" aria-label={`Choose designer art for ${editingTheme.name}`}>
+                {artForTheme(editingTheme.id).map((a) => {
+                  const current = editing.bgArtId || themeArtChoice[editingTheme.id];
+                  const active = resolveArtId(editingTheme.id, current) === a.id;
+                  const thumb = designerArt[editingTheme.id]?.[a.id];
+                  return (
+                    <button key={a.id} type="button" role="radio" aria-checked={active}
+                      className={`photo-library-thumb designer-art-thumb${active ? ' active' : ''}`}
+                      title={`${a.label} — ${a.desc}${a.isDefault ? ' (default)' : ''}`}
+                      aria-label={`Use designer art: ${a.label}${a.isDefault ? ' (default)' : ''}`}
+                      onClick={() => {
+                        setBgMode('designer');
+                        if (bgScope === 'theme') setThemeArtChoice((prev) => ({ ...prev, [editingTheme.id]: a.id }));
+                        else setEditing({ ...editing, theme: editingTheme.id, bgArtId: a.id });
+                      }}>
+                      {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="designer-art-loading">{a.label}</span>}
+                    </button>
+                  );
+                })}
+                {(() => {
+                  const current = editing.bgArtId || themeArtChoice[editingTheme.id];
+                  const active = current === SCENE_ART_ID;
+                  return (
+                    <button type="button" role="radio" aria-checked={active}
+                      className={`photo-library-thumb designer-art-thumb${active ? ' active' : ''}`}
+                      title="Drawn SVG scene (offline fallback)"
+                      aria-label="Use the drawn SVG scene instead of a designer image"
+                      onClick={() => {
+                        setBgMode('designer');
+                        if (bgScope === 'theme') setThemeArtChoice((prev) => ({ ...prev, [editingTheme.id]: SCENE_ART_ID }));
+                        else setEditing({ ...editing, theme: editingTheme.id, bgArtId: SCENE_ART_ID });
+                      }}>
+                      <span className="designer-art-scene" aria-hidden="true"><ThemeScene themeId={editingTheme.id} /></span>
+                    </button>
+                  );
+                })()}
+              </div>
+              </>)}
               <p className="note-theme-label">📷 Free photo library — {editingTheme.name} ke liye {photosForTheme(editingTheme.id).length} copyright-free photos. Ek chuno (scope neeche: sirf ye note / poori theme); designer art default rahega, gallery photo sabse upar.</p>
               <div className="photo-library-strip" role="radiogroup" aria-label={`Choose a free library photo for ${editingTheme.name}`}>
                 {photosForTheme(editingTheme.id).map((p) => {

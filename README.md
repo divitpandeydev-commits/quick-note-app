@@ -101,6 +101,24 @@ peacock feather fan, sunrise over ghat steps with boats and floating
 diyas. Text contrast stays ≥4.5:1 over theme grounds and overlays
 (test-enforced).
 
+**Approved designer images (Devil Pact / Monarch's Domain / Crimson
+Samurai):** Divit reviewed the 5-designer choice set on 31 Dec 2026 and
+approved 8 dark-cinematic images — Devil Pact options 1–4 (default:
+option 4, the handshake), Monarch's Domain options 3–4 (default: option
+4, the gate), Crimson Samurai options 3–4 (default: option 4, kneeling
+at the gate — calmer centre behind text than option 3's bright moon).
+In designer mode these are the themes' backgrounds (app, cards, editor);
+pick another approved image — or the drawn SVG scene — from the
+thumbnail strip in the editor, per note or per theme. The Twin Shadow
+wolf images were rejected by Divit and are not used. Hosting note: the
+images are WebP binaries, the GitHub connector pushes UTF-8 text only,
+and no static-hosting deploy exists yet, so they are embedded as base64
+data URLs in lazy per-theme modules (`src/designerArt/`), resized to
+864px wide / WebP q62 — 473 KB total for 8 images (originals 3.9 MB),
+loaded only when that theme is shown, so the initial bundle does not
+carry them. The SVG scene remains the loading/failure fallback; move
+the images to static files (same ids) once a deploy exists.
+
 **Optional photo library:** every theme carries a library of 4–6
 free-licence photographs (84 total, Pexels + Unsplash; Peacock Feather
 has 3 loadable options — a fourth candidate's image URL 404'd and was
