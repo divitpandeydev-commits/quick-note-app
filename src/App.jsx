@@ -106,6 +106,7 @@ export default function App() {
   const [pickingQuickTheme, setPickingQuickTheme] = useState(false);
   const [importing, setImporting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [editorError, setEditorError] = useState('');
   const searchRef = useRef(null); const fileRef = useRef(null); const toastTimer = useRef(null);
   const quickRef = useRef(null); const bodyRef = useRef(null); const openerRef = useRef(null);
 
@@ -173,8 +174,8 @@ export default function App() {
   }
   // New notes start on the current app theme; the editor's theme picker is
   // right there to change it before saving (one tap, or ignore and write).
-  function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditing(createNote({ color: 'sakura', theme: themeId })); }
-  function openNote(note) { openerRef.current = document.activeElement; setPreview(false); setEditing({ ...note, tags: note.tags.join(', ') }); }
+  function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditorError(''); setEditing(createNote({ color: 'sakura', theme: themeId })); }
+  function openNote(note) { openerRef.current = document.activeElement; setPreview(false); setEditorError(''); setEditing({ ...note, tags: note.tags.join(', ') }); }
   function closeEditor() {
     if (!editing || editorClosing) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setEditing(null); openerRef.current?.focus?.(); return; }
@@ -204,7 +205,15 @@ export default function App() {
   }
   function saveDraft() {
     if (!editing) return;
-    if (!editing.title.trim() && !editing.body.trim()) { showToast('Write something first — even one line counts!', 'error'); return; }
+    if (!editing.title.trim() && !editing.body.trim()) {
+      // Inline error tied to both fields (aria-describedby) + focus to the
+      // title, so the problem is found where it must be fixed — not only
+      // in a transient toast.
+      setEditorError('Write something first — a title or a few words in the body, even one line counts.');
+      document.getElementById('editor-title')?.focus();
+      return;
+    }
+    setEditorError('');
     const exists = notes.some((n) => n.id === editing.id);
     setNotes((prev) => exists ? updateNote(prev, editing.id, editing) : [createNote(editing), ...prev]);
     closeEditor();
@@ -432,11 +441,13 @@ export default function App() {
             <h2 id="editor-heading" className="sr-only">Note editor</h2>
             <div className="modal-head">
               <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
-              <input className="title-input" autoFocus value={editing.title} name="title" autoComplete="off"
+              <input className="title-input" id="editor-title" autoFocus value={editing.title} name="title" autoComplete="off"
+                aria-invalid={Boolean(editorError)} aria-describedby={editorError ? 'editor-error' : undefined}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); bodyRef.current?.focus(); } }} placeholder="Note title…" aria-label="Note title"
-                onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
+                onChange={(e) => { setEditorError(''); setEditing({ ...editing, title: e.target.value }); }} />
               <button className="btn ghost" onClick={closeEditor} aria-label="Close editor">✖</button>
             </div>
+            {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
             <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
             <ThemePicker compact value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="editor-tools">
@@ -453,8 +464,9 @@ export default function App() {
             {preview
               ? <div className="preview card-body" dangerouslySetInnerHTML={{ __html: renderMarkdownLite(editing.body) || '<p><em>Nothing to preview yet.</em></p>' }} />
               : <textarea ref={bodyRef} value={editing.body} rows={10} aria-label="Note body" name="body"
+                  aria-invalid={Boolean(editorError)} aria-describedby={editorError ? 'editor-error' : undefined}
                   placeholder={'Write here… Markdown-lite works:\n**bold**  *italic*  `code`\n# Heading\n- list item\n- [ ] task'}
-                  onChange={(e) => setEditing({ ...editing, body: e.target.value })} />}
+                  onChange={(e) => { setEditorError(''); setEditing({ ...editing, body: e.target.value }); }} />}
             <label className="tags-input">Tags (comma separated)
               <input value={editing.tags} name="tags" autoComplete="off" placeholder="ideas, study, story" onChange={(e) => setEditing({ ...editing, tags: e.target.value })} />
             </label>
