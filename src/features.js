@@ -275,7 +275,7 @@ export function dueReminders(notes, now = Date.now(), opts = {}) {
   const upto = Number.isFinite(at) ? at : Date.now();
   const since = toTime(opts?.since);
   let out = liveNotes(notes)
-    .filter((n) => !n.archived && Number.isFinite(toTime(n.reminderAt)) && toTime(n.reminderAt) <= upto)
+    .filter((n) => !n.archived && !n.reminderDone && Number.isFinite(toTime(n.reminderAt)) && toTime(n.reminderAt) <= upto)
     .filter((n) => !Number.isFinite(since) || toTime(n.reminderAt) >= since)
     .sort((a, b) => toTime(a.reminderAt) - toTime(b.reminderAt));
   if (Number.isInteger(opts?.limit) && opts.limit >= 0) out = out.slice(0, opts.limit);
@@ -332,7 +332,7 @@ export function exportText(notes, opts = {}) {
   const list = Array.isArray(notes) ? notes.filter((n) => n && typeof n === 'object') : [];
   return list
     .map((note) => {
-      const lines = [`${isLockedNote(note) ? '🔒 ' : ''}${noteTitle(note)}`];
+      const lines = [`${isLockedNote(note) ? 'Locked · ' : ''}${noteTitle(note)}`];
       const meta = [];
       if (note.category) meta.push(`Category: ${note.category}`);
       if (channelName(note)) meta.push(`Channel: ${channelName(note)}`);

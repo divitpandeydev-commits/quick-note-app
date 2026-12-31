@@ -49,6 +49,7 @@ import {
   notesOnDate,
 } from './features.js';
 import { ThemeScene } from './scenes.jsx';
+import { autoColor } from './homeDesign.js';
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -107,7 +108,7 @@ function noteTitle(note) {
 function colourBarProps(note) {
   const c = String(note?.color || '').trim();
   if (/^(#|rgb|hsl)/i.test(c)) return { className: 'scr-colour-bar', style: { background: c } };
-  return { className: `scr-colour-bar color-${c || 'sakura'}` };
+  return { className: `scr-colour-bar color-${autoColor(note)}` };
 }
 
 /* ------------------------------------------- features.js shape adapters
@@ -301,7 +302,7 @@ const DOT_POS = [50, 150, 250]; // centres in the 300x300 viewBox
 const dotXY = (i) => ({ x: DOT_POS[i % 3], y: DOT_POS[Math.floor(i / 3)] });
 export const PATTERN_MIN = 4;
 
-export function PatternLock({ title = 'Draw your pattern', onComplete, onCancel }) {
+export function PatternLock({ title = 'Pattern', onComplete, onCancel }) {
   const [pattern, setPattern] = useState([]);
   const [pointer, setPointer] = useState(null); // {x, y} in viewBox units
   const boardRef = useRef(null);
@@ -361,11 +362,7 @@ export function PatternLock({ title = 'Draw your pattern', onComplete, onCancel 
     <div className="scr-pattern" role="dialog" aria-modal="true" aria-label={title}>
       <h2 className="scr-pattern-title">{title}</h2>
       <p className="scr-pattern-hint" aria-live="polite">
-        {pattern.length === 0
-          ? `Drag across the dots, or tap them in order. At least ${PATTERN_MIN} dots.`
-          : pattern.length < PATTERN_MIN
-            ? `${pattern.length} of ${PATTERN_MIN} dots — keep going.`
-            : `${pattern.length} dots selected.`}
+        {pattern.length ? `${pattern.length} / ${PATTERN_MIN}+` : ''}
       </p>
       <div
         ref={boardRef}
@@ -442,7 +439,7 @@ export function PatternLock({ title = 'Draw your pattern', onComplete, onCancel 
 export const PIN_MIN = 4;
 export const PIN_MAX = 8;
 
-export function PinPad({ title = 'Enter your PIN', onSubmit, onCancel }) {
+export function PinPad({ title = 'PIN', onSubmit, onCancel }) {
   const [pin, setPin] = useState('');
   const press = (key) => {
     if (key === 'back') setPin((p) => p.slice(0, -1));
@@ -466,7 +463,6 @@ export function PinPad({ title = 'Enter your PIN', onSubmit, onCancel }) {
       onKeyDown={onKeyDown}
     >
       <h2 className="scr-pin-title">{title}</h2>
-      <p className="scr-pin-hint">{PIN_MIN}–{PIN_MAX} digits.</p>
       <div className="scr-pin-dots" role="status" aria-label={`${pin.length} digits entered`}>
         {Array.from({ length: Math.max(PIN_MIN, pin.length) }, (_, i) => (
           <span key={i} className={`scr-pin-dot${i < pin.length ? ' is-filled' : ''}`} aria-hidden="true" />
@@ -503,172 +499,8 @@ export function PinPad({ title = 'Enter your PIN', onSubmit, onCancel }) {
   );
 }
 
-/* ------------------------------------------------------------ CalendarView */
-
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; // Sunday-first
-
-export function CalendarView({ notes = [], onOpen, onToggleCheck, monthCursor, setMonthCursor }) {
-  const cursor = useMemo(() => normaliseCursor(monthCursor), [monthCursor]);
-  const today = useMemo(() => {
-    const n = new Date();
-    return new Date(n.getFullYear(), n.getMonth(), n.getDate());
-  }, []);
-  const [selected, setSelected] = useState(today);
-
-  // If the shown month changes (nav or parent), keep the selection inside it:
-  // today when it is the current month, otherwise the 1st.
-  const cursorKey = `${cursor.getFullYear()}-${cursor.getMonth()}`;
-  const lastCursorKey = useRef(cursorKey);
-  useEffect(() => {
-    if (lastCursorKey.current === cursorKey) return;
-    lastCursorKey.current = cursorKey;
-    setSelected((prev) => (prev.getFullYear() === cursor.getFullYear()
-      && prev.getMonth() === cursor.getMonth()
-      ? prev
-      : (today.getFullYear() === cursor.getFullYear() && today.getMonth() === cursor.getMonth()
-        ? today : cursor)));
-  }, [cursor, cursorKey, today]);
-
-  const cells = useMemo(() => monthCells(cursor, asArray(notes)), [cursor, notes]);
-  const countByDay = useMemo(() => {
-    const map = new Map();
-    for (const note of asArray(notes)) {
-      const key = dateKey(new Date(effectiveTime(note)));
-      map.set(key, (map.get(key) || 0) + 1);
-    }
-    return map;
-  }, [notes]);
-
-  const dayNotes = useMemo(
-    () => [...notesForDate(asArray(notes), selected)]
-      .sort((a, b) => effectiveTime(a) - effectiveTime(b)),
-    [notes, selected],
-  );
-  const isTodaySelected = sameLocalDay(selected, today);
-  const moveMonth = (delta) => {
-    setMonthCursor?.(new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1));
-  };
-  const goToday = () => {
-    setSelected(today);
-    setMonthCursor?.(new Date(today.getFullYear(), today.getMonth(), 1));
-  };
-  const pickDay = (date) => {
-    setSelected(date);
-    if (date.getMonth() !== cursor.getMonth() || date.getFullYear() !== cursor.getFullYear()) {
-      setMonthCursor?.(new Date(date.getFullYear(), date.getMonth(), 1));
-    }
-  };
-
-  return (
-    <section className="scr-calendar" aria-label="Calendar">
-      <header className="scr-calendar-head">
-        <button type="button" className="scr-btn scr-btn-ghost scr-calendar-nav"
-          aria-label="Previous month" onClick={() => moveMonth(-1)}>‹</button>
-        <h2 className="scr-calendar-title">
-          {cursor.toLocaleDateString([], { month: 'long', year: 'numeric' })}
-        </h2>
-        <button type="button" className="scr-btn scr-btn-ghost scr-calendar-today"
-          onClick={goToday}>Today</button>
-        <button type="button" className="scr-btn scr-btn-ghost scr-calendar-nav"
-          aria-label="Next month" onClick={() => moveMonth(1)}>›</button>
-      </header>
-
-      <div className="scr-calendar-weekdays" aria-hidden="true">
-        {WEEKDAYS.map((d) => <span key={d} className="scr-calendar-weekday">{d}</span>)}
-      </div>
-      <div className="scr-calendar-grid" role="group"
-        aria-label={cursor.toLocaleDateString([], { month: 'long', year: 'numeric' })}>
-        {cells.map(({ date, inMonth, count }) => {
-          const n = count ?? countByDay.get(dateKey(date)) ?? 0;
-          const isToday = sameLocalDay(date, today);
-          const isSelected = sameLocalDay(date, selected);
-          return (
-            <button
-              key={dateKey(date)}
-              type="button"
-              className={[
-                'scr-calendar-day',
-                inMonth ? '' : 'is-outside',
-                isToday ? 'is-today' : '',
-                isSelected ? 'is-selected' : '',
-                n ? 'has-notes' : '',
-              ].filter(Boolean).join(' ')}
-              aria-label={`${fmtDay(date)}${isToday ? ', today' : ''}${n ? `, ${n} note${n === 1 ? '' : 's'}` : ', no notes'}`}
-              aria-pressed={isSelected}
-              aria-current={isToday ? 'date' : undefined}
-              onClick={() => pickDay(date)}
-            >
-              <span className="scr-calendar-day-num">{date.getDate()}</span>
-              {n > 0 && (
-                <span className="scr-calendar-day-count" aria-hidden="true">
-                  {n > 1 ? n : '•'}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <h3 className="scr-calendar-list-title">
-        {isTodaySelected ? 'Today' : fmtDay(selected)}
-        <span className="scr-calendar-list-count">
-          {dayNotes.length ? ` · ${dayNotes.length} note${dayNotes.length === 1 ? '' : 's'}` : ''}
-        </span>
-      </h3>
-      {dayNotes.length === 0 ? (
-        <p className="scr-empty">No notes on this day.</p>
-      ) : (
-        <ul className="scr-calendar-list">
-          {dayNotes.map((note) => {
-            const items = note.locked ? [] : checklistItems(note);
-            return (
-              <li key={note.id} className="scr-calendar-item">
-                <span {...colourBarProps(note)} aria-hidden="true" />
-                <div className="scr-calendar-item-main">
-                  <button type="button" className="scr-calendar-item-open"
-                    aria-label={`Open note ${noteTitle(note)}`}
-                    onClick={() => onOpen?.(note)}>
-                    <span className="scr-calendar-item-time">
-                      {fmtTime(effectiveTime(note))}
-                    </span>
-                    <span className="scr-calendar-item-title">
-                      {note.locked ? 'Locked · ' : ''}{noteTitle(note)}
-                    </span>
-                    {!note.locked && previewText(note) && !items.length && (
-                      <span className="scr-calendar-item-preview">{previewText(note)}</span>
-                    )}
-                  </button>
-                  {items.length > 0 && (
-                    <ul className="scr-checklist" aria-label={`Checklist in ${noteTitle(note)}`}>
-                      {items.map((item) => (
-                        <li key={`${note.id}-${item.index}`} className="scr-checklist-item">
-                          <label className="scr-checklist-label">
-                            <input
-                              type="checkbox"
-                              className="scr-checklist-box"
-                              checked={item.done}
-                              aria-label={`${item.done ? 'Uncheck' : 'Check'}: ${item.text}`}
-                              onChange={() => onToggleCheck?.(
-                                note, item.index, item, nextBodyAfterToggle(note, item.index),
-                              )}
-                            />
-                            <span className={`scr-checklist-text${item.done ? ' is-done' : ''}`}>
-                              {item.text}
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
+/* Calendar + Widgets live in calendarWidgetsView.jsx (reference design). */
+export { CalendarView, WidgetsView } from './calendarWidgetsView.jsx';
 
 /* ------------------------------------------------------------- ChatCapture */
 
@@ -696,13 +528,13 @@ export function ChatCapture({ notes = [], onSend, onOpen }) {
     <section className="scr-chat" aria-label="Quick capture chat">
       <div className="scr-chat-list" ref={listRef} role="log" aria-label="Captured notes">
         {ordered.length === 0 ? (
-          <p className="scr-empty">Nothing captured yet — type below and press Enter.</p>
+          <p className="scr-empty">No notes yet</p>
         ) : ordered.map((note) => (
           <article key={note.id} className="scr-chat-row">
             <span {...colourBarProps(note)} aria-hidden="true" />
             <button
               type="button"
-              className="scr-chat-bubble"
+              className={`scr-chat-bubble color-${autoColor(note)}`}
               aria-label={`Open note ${noteTitle(note)}`}
               onClick={() => onOpen?.(note)}
             >
@@ -712,7 +544,7 @@ export function ChatCapture({ notes = [], onSend, onOpen }) {
                 </span>
               )}
               <span className="scr-chat-bubble-body">
-                {note.locked ? 'Locked note' : (previewText(note, 400) || noteTitle(note))}
+                {note.locked ? 'Locked note' : previewText(note, 400)}
               </span>
               <span className="scr-chat-bubble-meta">
                 {note.channel ? `${note.channel} · ` : ''}{fmtTime(noteTime(note))}
@@ -725,14 +557,14 @@ export function ChatCapture({ notes = [], onSend, onOpen }) {
         className="scr-chat-composer"
         onSubmit={(e) => { e.preventDefault(); send(); }}
       >
-        <label className="scr-chat-label" htmlFor="scr-chat-input">Capture a note</label>
+        <label className="sr-only" htmlFor="scr-chat-input">Quick note</label>
         <textarea
           id="scr-chat-input"
           className="scr-chat-input"
           rows={1}
           value={draft}
-          placeholder="Type a quick note… (Enter to send)"
-          aria-label="Capture a note"
+          placeholder="Quick note…"
+          aria-label="Quick note"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
@@ -758,7 +590,7 @@ export function JournalView({ notes = [], onOpen }) {
   if (!groups.length) {
     return (
       <section className="scr-journal" aria-label="Journal">
-        <p className="scr-empty">No journal entries yet.</p>
+        <p className="scr-empty">No entries yet</p>
       </section>
     );
   }
@@ -849,7 +681,7 @@ export function ChannelsDrawer({ open, channels = [], active, onPick, onAdd, onC
             aria-label="Close channels" onClick={() => onClose?.()}>✕</button>
         </header>
         {list.length === 0 ? (
-          <p className="scr-empty">No channels yet — add your first one below.</p>
+          <p className="scr-empty">No channels yet</p>
         ) : (
           <ul className="scr-drawer-list">
             {list.map((ch) => {
@@ -888,7 +720,7 @@ export function ChannelsDrawer({ open, channels = [], active, onPick, onAdd, onC
             type="text"
             value={draft}
             maxLength={40}
-            placeholder="e.g. Ideas"
+            placeholder="Channel name"
             aria-label="New channel name"
             onChange={(e) => setDraft(e.target.value)}
           />
@@ -909,11 +741,11 @@ export function ChannelsDrawer({ open, channels = [], active, onPick, onAdd, onC
 /* ------------------------------------------------------------ ExportScreen */
 
 const EXPORT_OPTIONS = [
-  { kind: 'json', label: 'JSON', desc: 'Backup', countKey: 'notes' },
-  { kind: 'text', label: 'Text', desc: '.txt', countKey: 'notes' },
-  { kind: 'csv', label: 'CSV', desc: 'Spreadsheet', countKey: 'notes' },
-  { kind: 'images', label: 'Images', desc: 'Photos', countKey: 'images' },
-  { kind: 'themes', label: 'Themes', desc: 'Choices', countKey: 'themes' },
+  { kind: 'json', label: 'Backup', countKey: 'notes' },
+  { kind: 'text', label: 'Text', countKey: 'notes' },
+  { kind: 'csv', label: 'Table', countKey: 'notes' },
+  { kind: 'images', label: 'Images', countKey: 'images' },
+  { kind: 'themes', label: 'Themes', countKey: 'themes' },
 ];
 export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
   const fileRef = useRef(null);
@@ -932,7 +764,6 @@ export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
             >
               <span className="scr-export-option-main">
                 <span className="scr-export-option-label">{opt.label}</span>
-                <span className="scr-export-option-desc">{opt.desc}</span>
               </span>
               {countText(opt.countKey) && (
                 <span className="scr-export-option-count">{countText(opt.countKey)}</span>
@@ -945,14 +776,10 @@ export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
 
       <h2 className="scr-export-title">Import</h2>
       <div className="scr-import">
-        <p className="scr-import-desc">
-          JSON / text / CSV
-          
-        </p>
         <input
           ref={fileRef}
           id="scr-import-file"
-          className="scr-import-file"
+          className="scr-import-file sr-only"
           type="file"
           accept=".json,.txt,.csv,application/json,text/plain,text/csv"
           aria-label="Choose a file to import"
@@ -981,7 +808,7 @@ export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
 
 export function ThemePreviewGrid({ themes = [], activeId, onPick }) {
   const list = asArray(themes).filter((t) => t && t.id);
-  if (!list.length) return <p className="scr-empty">No themes available.</p>;
+  if (!list.length) return <p className="scr-empty">No themes</p>;
   return (
     <div className="scr-theme-grid" role="group" aria-label="Themes">
       {list.map((theme) => {
@@ -1008,7 +835,6 @@ export function ThemePreviewGrid({ themes = [], activeId, onPick }) {
               <ThemeScene themeId={theme.id} className="scr-theme-scene-svg" />
             </span>
             <span className="scr-theme-name">{theme.name || theme.id}</span>
-            {theme.desc && <span className="scr-theme-desc">{theme.desc}</span>}
             <span className="scr-theme-swatches" aria-hidden="true">
               {['--accent', '--accent2', '--card'].map((v) => (
                 vars[v] && (
