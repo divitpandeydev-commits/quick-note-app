@@ -85,19 +85,31 @@ The five devotional themes use original sacred motifs drawn in code (diya
 flame, lotus, temple bell and shikhara silhouette, peacock feather, kalash
 and conch). No deity is depicted; mascots are respectful symbolic companions.
 
-**Theme background images:** 16 of the 17 themes carry a free-licence
-(Pexels License) photograph background — cherry blossoms, bamboo forest,
-Milky Way, robot, astronaut, fire sparks, black wolf, lantern street,
-lightning, maple trees and the five devotional scenes — shown in the theme
-picker tiles, on note cards and in the editor, always under a contrast
-overlay (text stays ≥4.5:1, test-enforced). Photographers and licence
-evidence are credited in [CREDITS.md](CREDITS.md). Yin-Yang Dragon keeps
-its original drawn twin-dragon scene (no verified free dragon photo was
-found). The six dark themes also have original inspired silhouette scenes
-drawn in code (`src/scenes.jsx` — ember horns, moonlit wolf, twin-dragon
-orbit, lantern street, lightning throne, maple + katana), so they stay
-rich offline even if the photo CDN is unreachable. No copyrighted
-characters or artwork are reproduced anywhere.
+**Theme default images — designer's own artwork:** every one of the 17
+themes has an original layered SVG scene drawn in code by the design team
+(`src/scenes.jsx`), and that artwork is the theme's DEFAULT image — shown in
+the theme picker tiles, on note cards, in the editor and as the app
+background, fully offline. Bright: cherry branch over library shelves,
+moonlit bamboo rooftops with a hanging scroll, crescent moon over storybook
+towers with a star wand, mecha hangar with an original robot silhouette,
+bamboo forest with a verse scroll, ringed planet with a little rocket.
+Dark: ember horns, moonlit shadow wolf, twin dragons orbiting a balance
+orb, foggy lantern lane, lightning throne, maple + katana. Devotional
+(sacred motifs only, no deity depicted): diya row under a temple arch,
+lotus on a dawn pond, temple shikhara with bell and marigold garlands,
+peacock feather fan, sunrise over ghat steps with boats and floating
+diyas. Text contrast stays ≥4.5:1 over theme grounds and overlays
+(test-enforced).
+
+**Optional photo alternate:** 16 of the 17 themes also carry a
+free-licence (Pexels License) photograph. It is NOT the default — tap
+“🎨 Designer art / 📷 Photo bg” in the header to switch between the
+designer's artwork and the photo (choice persists). Photographers and
+licence evidence are credited in [CREDITS.md](CREDITS.md). Yin-Yang Dragon
+has no photo alternate (no verified free dragon photo was found), so it
+always shows its designer artwork. A user's own gallery photo still
+overrides both. No copyrighted characters or artwork are reproduced
+anywhere.
 
 **Your own gallery background:** in the editor, "📷 Gallery se photo
 chuno" lets you set your own photo as the background of just that note or
@@ -110,7 +122,7 @@ falls back to its theme background on other devices).
 ## Tech stack
 
 React 18 + Vite 5. Mascots and scenes are original inline SVG/CSS in code;
-theme photo backgrounds load from the Pexels CDN (see CREDITS.md).
+designer theme artwork is inline SVG (offline); optional photo alternates load from the Pexels CDN (see CREDITS.md).
 Fonts load from Google Fonts with system-font fallbacks, so the app still
 works offline. Note logic lives in framework-free modules (`src/store.js`,
 `src/markdown.js`) so it can be unit-tested directly.

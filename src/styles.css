@@ -580,3 +580,13 @@ html{-webkit-text-size-adjust:100%}
 .editor-photo-banner{height:96px;border-radius:var(--radius-sm);background-size:cover;background-position:center;margin-bottom:12px;border:1.5px solid var(--accent)}
 .bg-zoom-row{flex-wrap:wrap}
 .bg-zoom-row input[type=range]{min-width:110px}
+
+/* Designer default artwork (31 Dec 2026): every theme's own scene is the
+   default image; photo is an optional alternate. Scenes sit behind
+   panels/cards; text contrast is enforced over theme grounds + overlays. */
+.app-scene{opacity:.72}
+.card-scene{opacity:.55}
+.editor-scene{opacity:.62}
+.note-theme-option.has-art .mascot{margin-top:-16px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+.scene-thumb{background:linear-gradient(150deg,var(--bg2),var(--bg3))}
+@media (prefers-reduced-motion:reduce){.app-scene,.card-scene,.editor-scene{opacity:.4}}

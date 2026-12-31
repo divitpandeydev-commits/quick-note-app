@@ -1,5 +1,11 @@
 # Image credits
 
+**Default theme images are the designer team’s own original artwork**
+(layered inline SVG scenes in `src/scenes.jsx`, all 17 themes) — no
+credit needed. The Pexels photographs below are only an **optional
+alternate** the user can switch to (“📷 Photo bg” toggle); they are not
+shown by default.
+
 Devotional theme background photographs are used under the **Pexels License**
 (free to use, including commercially; attribution not required — credited
 here anyway). Each photo page was checked on 31 Dec 2026 and showed

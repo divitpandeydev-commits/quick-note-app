@@ -70,10 +70,11 @@ test('resolveNoteTheme: note theme wins, null/unknown follows global', () => {
   assert.equal(themeById('bogus', 'also-bogus').id, 'sakura');
 });
 
-test('photo backgrounds keep text contrast via overlay', () => {
-  const photo = THEMES.filter((x) => x.vars['--bg-image']);
-  // 16 of 17 themes carry a verified free-licence photo; yin-yang-dragon
-  // keeps its original drawn scene (no verified free dragon photo found).
+test('optional photo alternates keep text contrast via overlay', () => {
+  const photo = THEMES.filter((x) => x.vars['--photo-image']);
+  // 16 of 17 themes carry a verified free-licence photo as an OPTIONAL
+  // alternate; the default image is the designer's own artwork (below).
+  // Yin-yang-dragon has no photo alternate (no verified free dragon photo).
   assert.deepEqual(photo.map((x) => x.id),
     THEMES.map((x) => x.id).filter((id) => id !== 'yin-yang-dragon'));
   for (const th of photo) {
@@ -108,11 +109,26 @@ test('celebration character is distinct per family', () => {
   for (const x of v) assert.ok(!b.has(x) && !d.has(x), `devotional celebration ${x} must be its own`);
   assert.equal(d.size, 6); assert.equal(v.size, 5);
 });
-test('photo themes carry a thumbnail-ready image plus contrast overlay', () => {
+test('designer artwork is the default image for every theme', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const scenes = await readFile(new URL('./scenes.jsx', import.meta.url), 'utf8');
+  for (const t of THEMES) {
+    // A scene entry exists for every one of the 17 themes.
+    assert.ok(scenes.includes(`'${t.id}':`) || scenes.includes(`${t.id}:`),
+      `${t.id} missing designer scene`);
+    assert.ok(scenes.includes(`'${t.id}': '`) || scenes.includes(`${t.id}: '`),
+      `${t.id} missing artwork description`);
+    // No theme bakes a photo in as its background var: --bg-image is set
+    // at runtime only in photo mode; the designer scene is the default.
+    assert.equal(t.vars['--bg-image'], undefined, `${t.id} must not default to a photo`);
+  }
+});
+
+test('photo alternates carry a thumbnail-ready image plus contrast overlay', () => {
   for (const t of THEMES.filter((x) => x.id !== 'yin-yang-dragon')) {
-    assert.match(t.vars['--bg-image'], /^url\('https:\/\/images\.pexels\.com\//, t.id);
+    assert.match(t.vars['--photo-image'], /^url\('https:\/\/images\.pexels\.com\//, t.id);
     assert.match(t.vars['--bg-overlay'], /^rgba\(/, t.id);
   }
   const dragon = THEMES.find((x) => x.id === 'yin-yang-dragon');
-  assert.equal(dragon.vars['--bg-image'], undefined, 'yin-yang-dragon uses its drawn scene');
+  assert.equal(dragon.vars['--photo-image'], undefined, 'yin-yang-dragon uses its drawn scene');
 });

@@ -12,6 +12,7 @@ import { loadAllCustomBgs, saveCustomBg, deleteCustomBg, processImageFile, noteB
 const LS_NOTES = 'quick-note-app:notes:v1';
 const LS_THEME = 'quick-note-app:theme:v1';
 const LS_PARTICLES = 'quick-note-app:particles:v1';
+const LS_BG_MODE = 'quick-note-app:bg-mode:v1'; // 'designer' (default) | 'photo'
 const VIEWS = [['notes', '📓 Notes'], ['pinned', '📌 Pinned'], ['archive', '🗄 Archive'], ['trash', '🗑 Trash']];
 const SORT_LABELS = { 'pinned-updated': 'Pinned, then newest', updated: 'Recently edited', created: 'Newest first', title: 'Title A–Z', words: 'Longest first' };
 
@@ -49,7 +50,7 @@ function Particles({ type, scoped = false }) {
 // Grid of all 17 themes (mascot + name + palette preview) plus a
 // "follow app theme" choice (value null). Native buttons: Tab + Enter/Space
 // work, and the current choice is announced via aria-checked.
-function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false }) {
+function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false, bgMode = 'designer' }) {
   const values = [null, ...THEMES.map((t) => t.id)];
   return (
     <div className={`note-theme-picker${compact ? ' compact' : ''}`} role="radiogroup" aria-label={label}
@@ -61,16 +62,16 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
         <span className="note-theme-name">App theme</span>
         <span className="note-theme-who">follows global</span>
       </button>
-      {THEMES.map((t) => (
+      {THEMES.map((t) => { const photo = bgMode === 'photo' ? t.vars['--photo-image'] : null; return (
         <button key={t.id} type="button" role="radio" aria-checked={value === t.id} tabIndex={value === t.id ? 0 : -1}
-          className={`note-theme-option${value === t.id ? ' active' : ''}${t.vars['--bg-image'] ? ' has-photo' : ''}`}
-          style={{ ...t.vars, background: t.vars['--bg-image']
-            ? `linear-gradient(${t.vars['--bg-overlay']}, ${t.vars['--bg-overlay']}), ${t.vars['--bg-image']} center/cover no-repeat, linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`
+          className={`note-theme-option${value === t.id ? ' active' : ''}${photo ? ' has-photo' : ' has-art'}`}
+          style={{ ...t.vars, background: photo
+            ? `linear-gradient(${t.vars['--bg-overlay']}, ${t.vars['--bg-overlay']}), ${photo} center/cover no-repeat, linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`
             : `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
           onClick={() => onPick(t.id)} title={`${t.name} — ${t.who}. ${t.desc}`}
           aria-label={`${t.name} theme, with ${t.who}`}>
-          {t.vars['--bg-image']
-            ? <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: t.vars['--bg-image'] }} />
+          {photo
+            ? <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: photo }} />
             : <span className="note-theme-thumb scene-thumb" aria-hidden="true"><ThemeScene themeId={t.id} /></span>}
           <Mascot id={t.mascot} size={compact ? 40 : 52} decorative />
           <span className="note-theme-name">{t.name}</span>
@@ -78,7 +79,7 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
             <i style={{ background: t.vars['--accent'] }} /><i style={{ background: t.vars['--accent2'] }} /><i style={{ background: t.vars['--card'] }} />
           </span>
         </button>
-      ))}
+      ); })}
     </div>
   );
 }
@@ -163,6 +164,10 @@ export default function App() {
   // also stop while the tab is hidden. prefers-reduced-motion still wins.
   const [particlesPaused, setParticlesPaused] = useState(
     () => safeGet(localStorage, LS_PARTICLES).value === 'paused');
+  // Default theme image = designer's own artwork (scenes.jsx). The
+  // free-licence photo is an optional alternate the user can switch to.
+  const [bgMode, setBgMode] = useState(
+    () => (safeGet(localStorage, LS_BG_MODE).value === 'photo' ? 'photo' : 'designer'));
   const [tabHidden, setTabHidden] = useState(false);
   const [recovery] = useState(() => initialLoad);
   const [view, setView] = useState('notes');
@@ -215,6 +220,7 @@ export default function App() {
     document.body.style.background = bg;
   }, [themeId]);
   useEffect(() => { safeSet(localStorage, LS_PARTICLES, particlesPaused ? 'paused' : 'on'); }, [particlesPaused]);
+  useEffect(() => { safeSet(localStorage, LS_BG_MODE, bgMode); }, [bgMode]);
   useEffect(() => {
     const onVis = () => setTabHidden(document.hidden);
     document.addEventListener('visibilitychange', onVis);
@@ -402,7 +408,8 @@ export default function App() {
   const heroMood = expressionForState({ toastMood: toast?.mood, isEmpty: visible.length === 0, isEditing: !!editing });
   const editingTheme = editing ? resolveNoteTheme(editing, themeId) : theme;
   // Background precedence: note's own gallery photo > theme gallery photo >
-  // theme photo (free-licence) > original drawn scene > gradient.
+  // designer's own theme artwork (default) — or the free-licence theme
+  // photo when the user switches bgMode to 'photo' — > gradient.
   const editingCustomBg = editing
     ? (editing.bgCustom && customBgs[noteBgKey(editing.id)]) || customBgs[themeBgKey(editingTheme.id)] || null
     : null;
@@ -418,9 +425,11 @@ export default function App() {
   }
   const editingOverlay = overlayRgba(editingTheme.vars['--bg1'], editing?.bgOverlay);
   const appCustomBg = customBgs[themeBgKey(theme.id)] || null;
-  const appVars = appCustomBg
-    ? { ...theme.vars, '--bg-image': 'none' }
-    : theme.vars;
+  const photoBg = (t) => (bgMode === 'photo' ? t.vars['--photo-image'] : null);
+  const appVars = {
+    ...theme.vars,
+    '--bg-image': !appCustomBg && photoBg(theme) ? photoBg(theme) : 'none',
+  };
 
   return (
     <div className={`app${particlesPaused ? ' motion-paused' : ''}`} style={appVars} data-theme={theme.id}>
@@ -456,7 +465,7 @@ export default function App() {
           {pickingQuickTheme && (
             <div className="quick-theme-panel">
               <p className="note-theme-label">Theme for this quick note — pick one, or press Enter to capture with the current choice.</p>
-              <ThemePicker compact value={quickTheme} label="Choose a theme for this quick note"
+              <ThemePicker compact bgMode={bgMode} value={quickTheme} label="Choose a theme for this quick note"
                 onPick={(id) => { setQuickTheme(id); setPickingQuickTheme(false); quickRef.current?.focus(); }} />
             </div>
           )}
@@ -469,6 +478,11 @@ export default function App() {
               onClick={() => setParticlesPaused((v) => !v)}
               title="Pause or resume the ambient particle background and idle motion">
               {particlesPaused ? '▶ Resume particles' : '⏸ Pause particles'}
+            </button>
+            <button className="btn" type="button" aria-pressed={bgMode === 'photo'}
+              onClick={() => setBgMode((m) => (m === 'designer' ? 'photo' : 'designer'))}
+              title="Theme background: designer's own artwork (default) or the free-licence photo alternate">
+              {bgMode === 'designer' ? '🎨 Designer art' : '📷 Photo bg'}
             </button>
           </div>
           {recovery?.rawBackup && (
@@ -537,10 +551,11 @@ export default function App() {
               const cardCustom = (note.bgCustom && customBgs[noteBgKey(note.id)]) || (nt && customBgs[themeBgKey(nt.id)]) || null;
               const cardBgSettings = normalizeBgSettings(
                 note.bgCustom && customBgs[noteBgKey(note.id)] ? note.bgSettings : nt && themeBgSettings[nt.id]);
+              const cardPhoto = nt ? photoBg(nt) : null;
               const cardBg = cardCustom
                 ? `linear-gradient(160deg, ${nt?.vars['--bg2'] || '#222'}, ${nt?.vars['--card'] || '#333'} 72%)`
-                : nt?.vars['--bg-image']
-                  ? `linear-gradient(${nt.vars['--bg-overlay']}, ${nt.vars['--bg-overlay']}), ${nt.vars['--bg-image']} center/cover no-repeat, linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`
+                : cardPhoto
+                  ? `linear-gradient(${nt.vars['--bg-overlay']}, ${nt.vars['--bg-overlay']}), ${cardPhoto} center/cover no-repeat, linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`
                   : nt ? `linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)` : undefined;
               return (
               <article key={note.id} className={`card color-${note.color}${nt ? ' card-themed' : ''}`}
@@ -549,7 +564,7 @@ export default function App() {
                   : { animationDelay: `${Math.min(i, 8) * 30}ms` }}>
                 {cardCustom
                   ? <BgLayer src={cardCustom} settings={cardBgSettings} overlay={overlayRgba(nt?.vars['--bg1'], note.bgOverlay)} />
-                  : nt && !nt.vars['--bg-image'] && <ThemeScene themeId={nt.id} className="card-scene" />}
+                  : nt && !cardPhoto && <ThemeScene themeId={nt.id} className="card-scene" />}
                 <div className="card-top">
                   <h2>{note.title || 'Untitled note'}</h2>
                   {nt && <span className="card-theme-badge" title={`${nt.name} theme — with ${nt.who}`}><Mascot id={nt.mascot} size={34} decorative /><span>{nt.name}</span></span>}
@@ -590,16 +605,16 @@ export default function App() {
           <section className={`modal panel modal-themed${editorClosing ? ' modal-closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
             style={{ ...editingTheme.vars, background: editingCustomBg
               ? `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`
-              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${editingTheme.vars['--bg-image'] || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
+              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${photoBg(editingTheme) || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
             {editingCustomBg
               ? <BgLayer src={editingCustomBg} settings={editingBgSettings} overlay={editingOverlay} />
               : <ThemeScene themeId={editingTheme.id} className="editor-scene" />}
             {ambientOn && <Particles type={editingTheme.particles} scoped />}
             <h2 id="editor-heading" className="sr-only">Note editor</h2>
-            {!editingCustomBg && editingTheme.vars['--bg-image'] && (
+            {!editingCustomBg && photoBg(editingTheme) && (
               <div className="editor-photo-banner" aria-hidden="true"
-                style={{ backgroundImage: editingTheme.vars['--bg-image'] }} />
+                style={{ backgroundImage: photoBg(editingTheme) }} />
             )}
             <div className="modal-head">
               <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
@@ -611,7 +626,7 @@ export default function App() {
             </div>
             {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
             <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
-            <ThemePicker compact value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
+            <ThemePicker compact bgMode={bgMode} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="custom-bg-box">
               <p className="note-theme-label">🖼 Apni photo background — gallery se apni image lagao. Photo sirf is device par rahegi, kahin upload nahi hogi.</p>
               <div className="custom-bg-row">
