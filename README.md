@@ -23,7 +23,15 @@ transformation-style theme switches — wrapped around a complete notes app.
 - Power-up burst animation on save/pin; transformation flash on theme switch
 - Animated particle backgrounds per theme; card entrance/hover animations;
   mascot idle bobbing and blinking
-- Respects `prefers-reduced-motion`; responsive layout; keyboard accessible
+- Respects `prefers-reduced-motion` (still pose, opacity only); responsive
+  layout; keyboard accessible with visible focus, labelled icon buttons,
+  `aria-live` toasts and >=24px touch targets
+- Mascot expression states bound to real state — idle (breathing/blinking),
+  empty, success (save/pin/import celebration) and error — for all six mascots
+- Quick capture: type one line in the hero and press Enter to save a note;
+  `Ctrl+K` jumps to search from anywhere
+- Each theme is a full token set (palette, type, radius, motion personality)
+  with text contrast checked at 4.5:1 or better
 
 ## Themes & mascots (all original)
 
@@ -70,3 +78,14 @@ npm test
 Unit tests (Node's built-in test runner, no extra dependency) cover the note
 store — CRUD, pin/archive/trash, search, tags, sorting, import/export
 validation — and the markdown-lite parser, including HTML-escaping safety.
+
+## Backend (Week 3 cloud sync)
+
+A notes API lives in [`server/`](server/README.md): auth (bcrypt + JWT with
+refresh-token rotation), notes CRUD with trash/restore, tags, search,
+pagination, and a delta-sync protocol with last-write-wins conflict handling.
+It mirrors the frontend note model exactly, runs with zero setup (in-memory
+store), and persists to MongoDB when `MONGODB_URI` is set. See
+[`server/README.md`](server/README.md) for how to run it and the sync
+protocol; the OpenAPI spec is at `server/openapi.yaml`. The frontend does not
+call it yet — wiring localStorage sync to the API is the Week 3 step.
