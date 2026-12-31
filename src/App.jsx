@@ -19,7 +19,39 @@ const LS_PARTICLES = 'quick-note-app:particles:v1';
 const LS_BG_MODE = 'quick-note-app:bg-mode:v1'; // 'designer' (default) | 'photo'
 const LS_PHOTO_CHOICE = 'quick-note-app:photo-choice:v1'; // themeId -> library photo id
 const LS_ART_CHOICE = 'quick-note-app:art-choice:v1'; // themeId -> approved designer art id (or 'scene')
-const VIEWS = [['notes', '📓 Notes'], ['pinned', '📌 Pinned'], ['archive', '🗄 Archive'], ['trash', '🗑 Trash']];
+const VIEWS = [['notes', 'Notes', 'note'], ['pinned', 'Pinned', 'pin'], ['archive', 'Archive', 'archive'], ['trash', 'Trash', 'trash']];
+const FONT_STYLES = [['mix', 'Mix'], ['typewriter', 'Typewriter'], ['italic', 'Italic'], ['smallcaps', 'Small caps'], ['normal', 'Normal']];
+// Clean minimal line icons (own drawings, stroke = currentColor).
+const ICON_PATHS = {
+  note: 'M6 3h8l4 4v14H6z M14 3v4h4 M9 12h6 M9 16h6',
+  pin: 'M9 4h6l-1 7 3 3H7l3-3z M12 14v7',
+  archive: 'M4 5h16v4H4z M6 9v10h12V9 M10 13h4',
+  trash: 'M5 7h14 M10 7V4h4v3 M7 7l1 13h8l1-13 M10 11v5 M14 11v5',
+  calendar: 'M5 6h14v14H5z M5 10h14 M8 3v4 M16 3v4',
+  chat: 'M5 5h14v10H9l-4 4z M9 10h.01 M12.5 10h.01 M16 10h.01',
+  journal: 'M7 3h12v18H7z M7 3v18 M10 8h6 M10 12h6',
+  themes: 'M12 4a8 8 0 1 0 0 16c1.5 0 2-1 2-2s-.8-1.6-.8-2.6S14 13 15.5 13H18a2.5 2.5 0 0 0 2.5-2.5C20.5 6.5 16.7 4 12 4z M8 10h.01 M12 8h.01 M16 10h.01',
+  download: 'M12 4v11 M7 11l5 5 5-5 M5 20h14',
+  upload: 'M12 15V4 M7 8l5-5 5 5 M5 20h14',
+  search: 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M15.5 15.5L20 20',
+  grid: 'M5 5h6v6H5z M13 5h6v6h-6z M5 13h6v6H5z M13 13h6v6h-6z',
+  sticky: 'M6 4h12v12l-4 4H6z M14 20v-4h4',
+  menu: 'M5 7h14 M5 12h14 M5 17h14',
+  pencil: 'M5 19l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L9 18z M14.5 6.5l3 3',
+  lock: 'M7 11V8a5 5 0 0 1 10 0v3 M6 11h12v9H6z M12 15v2',
+  clock: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M12 9v3l2.5 2',
+  camera: 'M5 8h3l2-2h4l2 2h3v11H5z M12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  eye: 'M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  image: 'M5 5h14v14H5z M5 16l5-5 3 3 3-3 3 3 M9 9h.01',
+  cloud: 'M7 18a4 4 0 1 1 .6-7.95A5.5 5.5 0 0 1 18 12a3.5 3.5 0 0 1-1 6z',
+  pause: 'M9 5v14 M15 5v14',
+  play: 'M8 5l11 7-11 7z',
+};
+function Icon({ name }) {
+  return (<svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d={ICON_PATHS[name] || ICON_PATHS.note} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>);
+}
 const SORT_LABELS = { 'pinned-updated': 'Pinned, then newest', updated: 'Recently edited', created: 'Newest first', title: 'Title A–Z', words: 'Longest first' };
 
 // Corrupted storage is quarantined before seeding (src/storage.js, G2/G3);
@@ -181,6 +213,11 @@ export default function App() {
     () => safeGet(localStorage, LS_PARTICLES).value === 'paused');
   // Default theme image = designer's own artwork (scenes.jsx). The
   // free-licence photo is an optional alternate the user can switch to.
+  const [fontStyle, setFontStyle] = useState(() => {
+    const saved = safeGet(localStorage, 'quick-note-app:font-style:v1').value;
+    return FONT_STYLES.some(([id]) => id === saved) ? saved : 'mix';
+  });
+  useEffect(() => { safeSet(localStorage, 'quick-note-app:font-style:v1', fontStyle); }, [fontStyle]);
   const [bgMode, setBgMode] = useState(
     () => (safeGet(localStorage, LS_BG_MODE).value === 'photo' ? 'photo' : 'designer'));
   // Per-theme chosen library photo (photo mode only); per-note choice
@@ -354,13 +391,13 @@ export default function App() {
   }
   async function setLockSecret(secret) {
     safeSet(localStorage, 'quick-note-app:lock-hash:v1', await hashSecret(secret, 'quick-note-lock'));
-    showToast('Lock pattern/PIN saved on this device only. 🔒');
+    showToast('Lock pattern/PIN saved on this device only.');
   }
   useEffect(() => {
     const tick = () => {
       for (const n of dueReminders(notes, Date.now())) {
-        if ('Notification' in window && Notification.permission === 'granted') new Notification('⏰ Quick Note reminder', { body: n.locked ? 'Locked note reminder' : (n.title || n.body.slice(0, 80)) });
-        showToast('⏰ Reminder: ' + (n.locked ? 'Locked note' : (n.title || 'Note')));
+        if ('Notification' in window && Notification.permission === 'granted') new Notification('Quick Note reminder', { body: n.locked ? 'Locked note reminder' : (n.title || n.body.slice(0, 80)) });
+        showToast('Reminder: ' + (n.locked ? 'Locked note' : (n.title || 'Note')));
         setNotes((prev) => updateNote(prev, n.id, { reminderDone: true }));
       }
     };
@@ -399,7 +436,7 @@ export default function App() {
     const added = [];
     for (const f of [...files].slice(0, 6)) { const r = await processImageFile(f); if (r.ok) added.push({ src: r.dataUrl, caption: f.name.replace(/.[^.]+$/, '') }); }
     if (added.length) setEditing({ ...editing, photos: [...(editing.photos || []), ...added].slice(0, 12) });
-    showToast(added.length ? added.length + ' photo(s) added to note 📷' : 'Could not add that photo.');
+    showToast(added.length ? added.length + ' photo(s) added to note' : 'Could not add that photo.');
   }
   function closeEditor() {
     if (!editing || editorClosing) return;
@@ -458,8 +495,8 @@ export default function App() {
     if (bgScope === 'note') setEditing({ ...editing, bgCustom: true, bgSettings: defaults });
     else setThemeBgSettings((prev) => ({ ...prev, [themeIdForBg]: defaults }));
     powerUp(bgScope === 'theme'
-      ? 'Your photo is now this theme\'s background — saved on this device only. 🖼'
-      : 'Your photo is this note\'s background — saved on this device only. 🖼');
+      ? 'Your photo is now this theme\'s background — saved on this device only.'
+      : 'Your photo is this note\'s background — saved on this device only.');
   }
   async function removeCustomBg() {
     if (!editing) return;
@@ -575,7 +612,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app${particlesPaused ? ' motion-paused' : ''}`} style={appVars} data-theme={theme.id}>
+    <div className={`app font-${fontStyle}${particlesPaused ? ' motion-paused' : ''}`} data-font-style={fontStyle} style={appVars} data-theme={theme.id}>
       {appCustomBg
         ? <BgLayer src={appCustomBg} settings={themeBgSettings[theme.id]} overlay={overlayRgba(theme.vars['--bg1'], 0.82)} />
         : !artBg(theme) && <ThemeScene themeId={theme.id} className="app-scene" />}
@@ -613,20 +650,28 @@ export default function App() {
           )}
           <div className="hero-actions">
             <button className="btn primary" onClick={newNote}>＋ New note</button>
-            <details className="more-menu"><summary className="btn">⋯ More</summary><div className="more-menu-body">
-            <button className="btn" onClick={exportNotes}>⬇ Export</button>
-            <button className="btn" disabled={importing} aria-busy={importing} onClick={() => fileRef.current?.click()}>{importing ? 'Importing…' : '⬆ Import'}</button>
+            <details className="more-menu"><summary className="btn text-btn">More</summary><div className="more-menu-body">
+            <button className="btn" onClick={exportNotes}><Icon name="download" /> Export</button>
+            <button className="btn" disabled={importing} aria-busy={importing} onClick={() => fileRef.current?.click()}>{importing ? 'Importing…' : <><Icon name="upload" /> Import</>}</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="Import notes JSON file" onChange={(e) => { importNotes(e.target.files[0]); e.target.value = ''; }} />
             <button className="btn" type="button" aria-pressed={particlesPaused}
               onClick={() => setParticlesPaused((v) => !v)}
               title="Pause or resume the ambient particle background and idle motion">
-              {particlesPaused ? '▶ Motion' : '⏸ Motion'}
+              {particlesPaused ? <><Icon name="play" /> Motion</> : <><Icon name="pause" /> Motion</>}
             </button>
             <button className="btn" type="button" aria-pressed={bgMode === 'photo'}
               onClick={() => setBgMode((m) => (m === 'designer' ? 'photo' : 'designer'))}
               title="Theme background: designer's own artwork (default) or the free-licence photo alternate">
-              {bgMode === 'designer' ? '🎨 Art' : '📷 Photo'}
+              {bgMode === 'designer' ? <><Icon name="themes" /> Art</> : <><Icon name="camera" /> Photo</>}
             </button>
+            <span className="font-setting" role="radiogroup" aria-label="Text style">
+              <span className="font-setting-label">Text</span>
+              {FONT_STYLES.map(([id, label]) => (
+                <button key={id} type="button" role="radio" aria-checked={fontStyle === id}
+                  className={`font-option font-option-${id}${fontStyle === id ? ' active' : ''}`}
+                  onClick={() => setFontStyle(id)}>{label}</button>
+              ))}
+            </span>
             </div></details>
           </div>
           {recovery?.rawBackup && (
@@ -640,13 +685,13 @@ export default function App() {
 
       <nav className="toolbar panel" aria-label="Note filters">
         <div className="views">
-          {VIEWS.map(([id, label]) => (
-            <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => setView(id)}>{label} <b>{counts[id]}</b></button>
+          {VIEWS.map(([id, label, icon]) => (
+            <button key={id} className={view === id ? 'active' : ''} aria-pressed={view === id} onClick={() => setView(id)}><Icon name={icon} /> {label} <b>{counts[id]}</b></button>
           ))}
         </div>
-        <label className="search"><span aria-hidden="true">🔍</span> <input ref={searchRef} type="search" name="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" aria-label="Search notes" /></label>
+        <label className="search"><Icon name="search" /> <input ref={searchRef} type="search" name="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" aria-label="Search notes" /></label>
         
-        <label className="sort">Sort
+        <label className="sort"><span>Sort</span>
           <select name="sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort notes">
             {Object.entries(SORT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
@@ -656,10 +701,10 @@ export default function App() {
       <div className="category-tabs" role="tablist" aria-label="Note categories">
         {CATEGORIES.map((c) => <button key={c} role="tab" aria-selected={category === c} className={category === c ? 'active' : ''} onClick={() => setCategory(c)}>{c}</button>)}
         <span className="view-toggle" role="group" aria-label="Home layout">
-          <button className={layout === 'grid' ? 'active' : ''} aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}>▦ Cards</button>
-          <button className={layout === 'sticky' ? 'active' : ''} aria-pressed={layout === 'sticky'} onClick={() => setLayout('sticky')}>🗒 Sticky</button>
+          <button className={layout === 'grid' ? 'active' : ''} aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}><Icon name="grid" /> Cards</button>
+          <button className={layout === 'sticky' ? 'active' : ''} aria-pressed={layout === 'sticky'} onClick={() => setLayout('sticky')}><Icon name="sticky" /> Sticky</button>
         </span>
-        <button onClick={() => setDrawerOpen(true)}>☰ {channel}</button>
+        <button onClick={() => setDrawerOpen(true)}><Icon name="menu" /> {channel}</button>
       </div>
       {tags.length > 0 && (
         <div className="tagbar" role="group" aria-label="Filter by tag">
@@ -670,13 +715,13 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'calendar' && <section className="panel screen-panel"><h2>📅 Calendar</h2><CalendarView notes={notes.filter((n) => !n.trashed)} monthCursor={monthCursor} setMonthCursor={setMonthCursor} onOpen={openNote} onToggleCheck={(note, itemIndex, item, nextBody) => setNotes((p) => updateNote(p, note.id, { body: nextBody ?? toggleChecklist(note.body, item?.lineIndex ?? itemIndex) }))} /></section>}
-      {screen === 'chat' && <section className="panel screen-panel"><h2>💬 Chat capture · {channel}</h2><ChatCapture notes={visible} onOpen={openNote} onSend={(text) => { setNotes((p) => [createNote({ title: '', body: text, theme: themeId, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...p]); powerUp('Sent to notes ✓'); }} /></section>}
-      {screen === 'journal' && <section className="panel screen-panel"><h2>📔 Journal</h2><JournalView notes={notes.filter((n) => !n.trashed && !n.archived)} onOpen={openNote} /></section>}
-      {screen === 'themes' && <section className="panel screen-panel"><h2>🎨 Custom themes</h2><ThemePreviewGrid themes={THEMES} activeId={themeId} onPick={(id) => switchTheme(id)} /></section>}
-      {screen === 'export' && <section className="panel screen-panel"><h2>⬇ Export &amp; sync</h2>
+      {screen === 'calendar' && <section className="panel screen-panel"><h2>Calendar</h2><CalendarView notes={notes.filter((n) => !n.trashed)} monthCursor={monthCursor} setMonthCursor={setMonthCursor} onOpen={openNote} onToggleCheck={(note, itemIndex, item, nextBody) => setNotes((p) => updateNote(p, note.id, { body: nextBody ?? toggleChecklist(note.body, item?.lineIndex ?? itemIndex) }))} /></section>}
+      {screen === 'chat' && <section className="panel screen-panel"><h2>Chat capture · {channel}</h2><ChatCapture notes={visible} onOpen={openNote} onSend={(text) => { setNotes((p) => [createNote({ title: '', body: text, theme: themeId, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...p]); powerUp('Sent to notes ✓'); }} /></section>}
+      {screen === 'journal' && <section className="panel screen-panel"><h2>Journal</h2><JournalView notes={notes.filter((n) => !n.trashed && !n.archived)} onOpen={openNote} /></section>}
+      {screen === 'themes' && <section className="panel screen-panel"><h2>Themes</h2><ThemePreviewGrid themes={THEMES} activeId={themeId} onPick={(id) => switchTheme(id)} /></section>}
+      {screen === 'export' && <section className="panel screen-panel"><h2>Export &amp; sync</h2>
         <ExportScreen counts={{ notes: notes.length, images: collectExportImages(notes).length, themes: THEMES.length }} onExport={handleExport} onImport={(file) => importNotes(file)} syncPanel={(
-          <div className="sync-box"><h3>☁️ Sync on all devices</h3><p>{syncStatus}</p>
+          <div className="sync-box"><h3>Sync on all devices</h3><p>{syncStatus}</p>
             <input aria-label="Sync server URL" placeholder="Backend URL (e.g. https://quick-note-api.onrender.com)" value={syncBase} onChange={(e) => setSyncBase(e.target.value)} />
             <input aria-label="Sync email" type="email" placeholder="Email" value={syncEmail} onChange={(e) => setSyncEmail(e.target.value)} />
             <input aria-label="Sync password" type="password" placeholder="Password" value={syncPassword} onChange={(e) => setSyncPassword(e.target.value)} />
@@ -688,7 +733,7 @@ export default function App() {
       <main id="notes-main" tabIndex={-1}>
         {visible.length === 0 ? (
           <section className="empty panel view-enter" key={view}>
-            <div className="empty-icon" aria-hidden="true">📝</div>
+            <div className="empty-icon" aria-hidden="true"><Icon name="note" /></div>
             <h2>{emptyText}</h2>
             
             {(query || tag) && <button className="btn primary" onClick={() => { setQuery(''); setTag(''); searchRef.current?.focus(); }}>Clear search &amp; tag</button>}
@@ -729,11 +774,11 @@ export default function App() {
                 <div className="card-top">
                   <h2>{note.title || 'Untitled note'}</h2>
                   {nt && <span className="card-theme-badge" title={`${nt.name} theme`}><span className="theme-dot" aria-hidden="true" style={{ background: nt.vars['--accent'] }} /><span>{nt.name}</span></span>}
-                  {note.pinned && <span className="pin-badge" role="img" aria-label="Pinned">📌</span>}
+                  {note.pinned && <span className="pin-badge" role="img" aria-label="Pinned"><Icon name="pin" /></span>}
                 </div>
-                <div className="card-meta-row"><span>{note.category}</span><span>#{note.channel}</span>{note.reminderAt && <span>⏰ {new Date(note.reminderAt).toLocaleString()}</span>}{note.locked && <span>🔒 Locked</span>}</div>
+                <div className="card-meta-row"><span>{note.category}</span><span>#{note.channel}</span>{note.reminderAt && <span><Icon name="clock" /> {new Date(note.reminderAt).toLocaleString()}</span>}{note.locked && <span><Icon name="lock" /> Locked</span>}</div>
                 {note.locked && !unlocked.has(note.id)
-                  ? <div className="card-body locked-mask" aria-label="Locked note content hidden">••••••••••••••••••••<br />••••••••••••<br /><button className="btn small" onClick={() => openNote(note)}>🔒 Unlock</button></div>
+                  ? <div className="card-body locked-mask" aria-label="Locked note content hidden">••••••••••••••••••••<br />••••••••••••<br /><button className="btn small" onClick={() => openNote(note)}><Icon name="lock" /> Unlock</button></div>
                   : <>
                     {parseChecklist(note.body).length > 0 && <ul className="card-checklist">{parseChecklist(note.body).slice(0, 6).map((item) => <li key={item.lineIndex}><label className={item.done ? 'done' : ''}><input type="checkbox" checked={item.done} onChange={() => setNotes((p) => updateNote(p, note.id, { body: toggleChecklist(note.body, item.lineIndex) }))} />{item.text}</label></li>)}</ul>}
                     <div className="card-body" dangerouslySetInnerHTML={{ __html: renderMarkdownLite(note.body) || '<p><em>No content yet.</em></p>' }} />
@@ -744,10 +789,10 @@ export default function App() {
                   <span>{fmtDate(note.updatedAt)} · {wordCount(note.body)} words</span>
                   <div className="card-actions">
                     {view !== 'trash' && <>
-                      <button title="Edit" aria-label={`Edit note ${note.title || 'Untitled'}`} onClick={() => openNote(note)}>✏️</button>
-                      <button title={note.pinned ? 'Unpin' : 'Pin'} aria-label={`${note.pinned ? 'Unpin' : 'Pin'} note ${note.title || 'Untitled'}`} aria-pressed={note.pinned} onClick={() => act(note, 'pinned', note.pinned ? 'Unpinned.' : 'Pinned 📌')}>📌</button>
-                      <button title={note.archived ? 'Unarchive' : 'Archive'} aria-label={`${note.archived ? 'Unarchive' : 'Archive'} note ${note.title || 'Untitled'}`} aria-pressed={note.archived} onClick={() => act(note, 'archived', note.archived ? 'Restored from archive.' : 'Archived.')}>🗄</button>
-                      <button title="Move to trash" aria-label={`Move note ${note.title || 'Untitled'} to trash`} onClick={() => act(note, 'trashed', 'Moved to trash.')}>🗑</button>
+                      <button title="Edit" aria-label={`Edit note ${note.title || 'Untitled'}`} onClick={() => openNote(note)}><Icon name="pencil" /></button>
+                      <button title={note.pinned ? 'Unpin' : 'Pin'} aria-label={`${note.pinned ? 'Unpin' : 'Pin'} note ${note.title || 'Untitled'}`} aria-pressed={note.pinned} onClick={() => act(note, 'pinned', note.pinned ? 'Unpinned.' : 'Pinned')}><Icon name="pin" /></button>
+                      <button title={note.archived ? 'Unarchive' : 'Archive'} aria-label={`${note.archived ? 'Unarchive' : 'Archive'} note ${note.title || 'Untitled'}`} aria-pressed={note.archived} onClick={() => act(note, 'archived', note.archived ? 'Restored from archive.' : 'Archived.')}><Icon name="archive" /></button>
+                      <button title="Move to trash" aria-label={`Move note ${note.title || 'Untitled'} to trash`} onClick={() => act(note, 'trashed', 'Moved to trash.')}><Icon name="trash" /></button>
                     </>}
                     {view === 'trash' && <>
                       <button title="Restore" aria-label={`Restore note ${note.title || 'Untitled'}`} onClick={() => act(note, 'trashed', 'Restored from trash!')}>↩ Restore</button>
@@ -789,11 +834,11 @@ export default function App() {
               <button className="btn ghost" onClick={closeEditor} aria-label="Close editor">✖</button>
             </div>
             {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
-            <details className="more-options"><summary>⚙️ Options</summary>
+            <details className="more-options"><summary>Options</summary>
             <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} designerArt={designerArt} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="custom-bg-box">
               {hasDesignerArt(editingTheme.id) && (<>
-              <p className="note-theme-label">🎨 Art</p>
+              <p className="note-theme-label">Art</p>
               <div className="photo-library-strip" role="radiogroup" aria-label={`Choose designer art for ${editingTheme.name}`}>
                 {artForTheme(editingTheme.id).map((a) => {
                   const current = editing.bgArtId || themeArtChoice[editingTheme.id];
@@ -832,7 +877,7 @@ export default function App() {
                 })()}
               </div>
               </>)}
-              <p className="note-theme-label">📷 Photos</p>
+              <p className="note-theme-label">Photos</p>
               <div className="photo-library-strip" role="radiogroup" aria-label={`Choose a free library photo for ${editingTheme.name}`}>
                 {photosForTheme(editingTheme.id).map((p) => {
                   const active = (editing.bgPhotoId || themePhotoChoice[editingTheme.id]) === p.id
@@ -852,13 +897,13 @@ export default function App() {
                   );
                 })}
               </div>
-              <p className="note-theme-label">🖼 Background</p>
+              <p className="note-theme-label">Background</p>
               <div className="custom-bg-row">
                 <div className="custom-bg-scope" role="radiogroup" aria-label="Apply background to">
                   <button type="button" role="radio" aria-checked={bgScope === 'note'} className={`chip${bgScope === 'note' ? ' active' : ''}`} onClick={() => setBgScope('note')}>This note</button>
                   <button type="button" role="radio" aria-checked={bgScope === 'theme'} className={`chip${bgScope === 'theme' ? ' active' : ''}`} onClick={() => setBgScope('theme')}>Whole theme</button>
                 </div>
-                <button type="button" className="btn small" onClick={() => bgFileRef.current?.click()}>📷 Gallery</button>
+                <button type="button" className="btn small" onClick={() => bgFileRef.current?.click()}><Icon name="camera" /> Gallery</button>
                 <input ref={bgFileRef} type="file" accept="image/*" className="sr-only" aria-label="Choose a background photo from your gallery"
                   onChange={(e) => { pickCustomBg(e.target.files?.[0]); e.target.value = ''; }} />
                 {((bgScope === 'note' && editing.bgCustom) || (bgScope === 'theme' && customBgs[themeBgKey(editingTheme.id)])) && (
@@ -885,7 +930,7 @@ export default function App() {
                     className={`swatch color-${c}${editing.color === c ? ' active' : ''}`} onClick={() => setEditing({ ...editing, color: c })} />
                 ))}
               </div>
-              <button className="btn small" onClick={() => setPreview(!preview)}>{preview ? '✏️ Write' : '👁 Preview'}</button>
+              <button className="btn small" onClick={() => setPreview(!preview)}>{preview ? <><Icon name="pencil" /> Write</> : <><Icon name="eye" /> Preview</>}</button>
               <span className="wordcount">{wordCount(editing.body)} words</span>
             </div>
             {preview
@@ -896,16 +941,16 @@ export default function App() {
                   onChange={(e) => { setEditorError(''); setEditing({ ...editing, body: e.target.value }); }} />}
             <div className="editor-fields">
               <label>Category<select value={editing.category || 'Personal'} onChange={(e) => setEditing({ ...editing, category: e.target.value })}><option>Personal</option><option>Work</option><option>Other</option></select></label>
-              <label>Channel<select value={editing.channel || 'Notes'} onChange={(e) => setEditing({ ...editing, channel: e.target.value })}>{channels.map((c) => <option key={c.name || c} value={c.name || c}>{c.icon || ''} {c.name || c}</option>)}</select></label>
-              <label>⏰ Reminder<input type="datetime-local" value={editing.reminderAt ? new Date(editing.reminderAt - new Date(editing.reminderAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} onChange={(e) => { const v = e.target.value ? new Date(e.target.value).getTime() : null; setEditing({ ...editing, reminderAt: v, reminderDone: false }); if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }} /></label>
-              <label>🔒 Lock note<span><input type="checkbox" checked={Boolean(editing.locked)} onChange={(e) => setEditing({ ...editing, locked: e.target.checked })} /> Pattern/PIN required to open</span></label>
+              <label>Channel<select value={editing.channel || 'Notes'} onChange={(e) => setEditing({ ...editing, channel: e.target.value })}>{channels.map((c) => <option key={c.name || c} value={c.name || c}>{c.name || c}</option>)}</select></label>
+              <label>Reminder<input type="datetime-local" value={editing.reminderAt ? new Date(editing.reminderAt - new Date(editing.reminderAt).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''} onChange={(e) => { const v = e.target.value ? new Date(e.target.value).getTime() : null; setEditing({ ...editing, reminderAt: v, reminderDone: false }); if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission(); }} /></label>
+              <label>Lock note<span><input type="checkbox" checked={Boolean(editing.locked)} onChange={(e) => setEditing({ ...editing, locked: e.target.checked })} /> Pattern/PIN required to open</span></label>
             </div>
-            {editing.locked && <div className="custom-bg-box"><p className="note-theme-label">🔒 Pattern / PIN</p>
+            {editing.locked && <div className="custom-bg-box"><p className="note-theme-label">Pattern / PIN</p>
               <PatternLock title="Set lock pattern" onComplete={(seq) => { if (isValidPattern(seq)) setLockSecret(seq.join('-')); else showToast('Pattern needs at least 4 dots.', 'error'); }} onCancel={() => {}} />
               <PinPad onSubmit={(pin) => setLockSecret('pin:' + pin)} onCancel={() => {}} /></div>}
             <div className="custom-bg-box" onPaste={(e) => { const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); attachPhotos(files); } }}>
-              <p className="note-theme-label">📷 Photos</p>
-              <button type="button" className="btn small" onClick={() => photoFileRef.current?.click()}>📷 Add photo</button>
+              <p className="note-theme-label">Photos</p>
+              <button type="button" className="btn small" onClick={() => photoFileRef.current?.click()}><Icon name="camera" /> Add photo</button>
               <input ref={photoFileRef} type="file" accept="image/*" multiple className="sr-only" aria-label="Add photos to note" onChange={(e) => { attachPhotos(e.target.files); e.target.value = ''; }} />
               {editing.photos?.length > 0 && <div className="card-photos">{editing.photos.map((ph, i) => <figure key={i}><img src={ph.src} alt={ph.caption || 'Note photo'} /><figcaption><input aria-label="Photo caption" value={ph.caption} onChange={(e) => setEditing({ ...editing, photos: editing.photos.map((x, j) => j === i ? { ...x, caption: e.target.value } : x) })} /><button type="button" className="btn small ghost" aria-label="Remove photo" onClick={() => setEditing({ ...editing, photos: editing.photos.filter((_, j) => j !== i) })}>✖</button></figcaption></figure>)}</div>}
             </div>
@@ -925,7 +970,7 @@ export default function App() {
             )}
             {related.length > 0 && (
               <div className="smart-box">
-                <p className="smart-label">🔗 Related</p>
+                <p className="smart-label">Related</p>
                 <ul className="related-list">
                   {related.map(({ note: rel, reason }) => (
                     <li key={rel.id}>
@@ -940,9 +985,9 @@ export default function App() {
               </div>
             )}
             <div className="modal-actions">
-              <label className="pin-toggle"><input type="checkbox" checked={editing.pinned} onChange={(e) => setEditing({ ...editing, pinned: e.target.checked })} /> 📌 Pin this note</label>
+              <label className="pin-toggle"><input type="checkbox" checked={editing.pinned} onChange={(e) => setEditing({ ...editing, pinned: e.target.checked })} /> Pin this note</label>
               <button className="btn" onClick={closeEditor}>Cancel</button>
-              <button className="btn primary" onClick={saveDraft}>💾 Save</button>
+              <button className="btn primary" onClick={saveDraft}>Save</button>
             </div>
           </section>
         </div>
@@ -950,16 +995,16 @@ export default function App() {
 
       <ChannelsDrawer open={drawerOpen} channels={channels} active={channel} counts={Object.fromEntries(channels.map((c) => { const n = c.name || c; return [n, notes.filter((x) => x.channel === n && !x.trashed).length]; }))} onClose={() => setDrawerOpen(false)} onPick={(name) => { setChannel(name); setDrawerOpen(false); setScreen('notes'); }} onAdd={(name) => setChannels((prev) => addChannel(prev, name))} />
       {lockPrompt && <div className="modal-backdrop"><section className="modal panel" role="dialog" aria-modal="true" aria-label="Unlock note">
-        <h2>🔒 {lockPrompt.title || 'Locked note'}</h2><p>Draw your pattern to unlock.</p>
+        <h2>{lockPrompt.title || 'Locked note'}</h2><p>Draw your pattern to unlock.</p>
         {lockMode === 'pattern' ? <PatternLock title="Draw a lock pattern" onComplete={(seq) => verifyLock(seq.join('-'))} onCancel={() => setLockPrompt(null)} />
           : <PinPad onSubmit={(pin) => verifyLock('pin:' + pin)} onCancel={() => setLockPrompt(null)} />}
         <button className="btn" onClick={() => setLockMode(lockMode === 'pattern' ? 'pin' : 'pattern')}>{lockMode === 'pattern' ? 'Use PIN instead' : 'Use pattern instead'}</button>
       </section></div>}
-      <button className="fab" aria-label="New note" onClick={newNote}>✏️</button>
+      <button className="fab" aria-label="New note" onClick={newNote}><Icon name="pencil" /></button>
       <nav className="bottom-nav" aria-label="Main">
-        {[['notes', '📓 Notes'], ['calendar', '📅 Calendar'], ['chat', '💬 Chat'], ['journal', '📔 Journal'], ['themes', '🎨 Themes'], ['export', '⬇ Export']].map(([id, label]) => (
-          <button key={id} className={screen === id ? 'active' : ''} aria-current={screen === id ? 'page' : undefined} onClick={() => setScreen(id)}>{label}</button>))}
-        <button onClick={() => setDrawerOpen(true)}>☰ Channels</button>
+        {[['notes', 'Notes', 'note'], ['calendar', 'Calendar', 'calendar'], ['chat', 'Chat', 'chat'], ['journal', 'Journal', 'journal'], ['themes', 'Themes', 'themes'], ['export', 'Export', 'download']].map(([id, label, icon]) => (
+          <button key={id} className={screen === id ? 'active' : ''} aria-current={screen === id ? 'page' : undefined} onClick={() => setScreen(id)}><Icon name={icon} /><span>{label}</span></button>))}
+        <button onClick={() => setDrawerOpen(true)}><Icon name="menu" /><span>Channels</span></button>
       </nav>
       <div aria-live={toast?.mood === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
         {toast && (

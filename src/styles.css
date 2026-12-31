@@ -720,3 +720,226 @@ body{font-size:.94rem;line-height:1.6}
   .note-theme-picker.compact .note-theme-option{flex-basis:96px}
   .note-theme-thumb{height:60px}
 }
+
+/* ============================================================
+   Divit design pass (31 Dec 2026): typewriter / italic /
+   small-caps typography, ~70% fewer boxes, small text,
+   clean line icons instead of emoji. Append-only layer.
+   Boxes kept only where needed: note cards, inputs, modal,
+   bottom bar. Everything else is space + type.
+   ============================================================ */
+:root{
+  --font-typewriter:"Courier Prime","Courier New",Courier,monospace;
+  --font-italic:"EB Garamond",Georgia,"Times New Roman",serif;
+}
+body{font-size:.88rem;line-height:1.6}
+.icon{width:16px;height:16px;flex:none;vertical-align:-3px}
+button .icon{margin-right:2px}
+.pin-badge .icon{width:15px;height:15px}
+.fab .icon{width:24px;height:24px;margin:0}
+.empty-icon .icon{width:40px;height:40px;opacity:.55}
+
+/* --- Flatten: hero / toolbar / screens / footer / empty --- */
+.hero.panel,.toolbar.panel,.screen-panel.panel,.empty.panel,.app-footer.panel{
+  background:transparent;border:none;box-shadow:none;backdrop-filter:none;border-radius:0}
+.hero{padding:8px 2px 4px}
+.toolbar{padding:10px 2px;margin-top:14px;gap:12px}
+.screen-panel{padding:8px 2px;margin-top:16px}
+.empty{padding:44px 16px}
+.app-footer{padding:14px 2px;font-size:.76rem}
+.app{padding-top:20px}
+
+/* --- Typography: small-caps labels, italic subtitles --- */
+h1{font-size:clamp(1.25rem,4vw,1.6rem);font-variant:small-caps;letter-spacing:.06em;font-weight:700}
+.tagline{font-family:var(--font-italic);font-style:italic;font-size:1rem;font-weight:500;margin:0 0 12px;color:var(--ink);opacity:.85}
+.screen-panel h2,.empty h2{font-variant:small-caps;letter-spacing:.07em;font-size:1.05rem;font-weight:700}
+.note-theme-label,.smart-label,.editor-fields label,.tags-input,.sort,.font-setting-label{
+  font-variant:small-caps;letter-spacing:.09em;font-size:.74rem;font-weight:700}
+.card-meta-row{font-family:var(--font-italic);font-style:italic;font-size:.86rem;font-weight:500;opacity:.9}
+.card footer{font-size:.72rem;font-variant:small-caps;letter-spacing:.05em}
+.note-theme-name{font-variant:small-caps;letter-spacing:.04em}
+
+/* --- Note text: typewriter by default (mix) --- */
+.font-mix .card h2,.font-mix .title-input{font-family:var(--font-typewriter);letter-spacing:-.01em}
+.font-mix .card-body,.font-mix .modal textarea,.font-mix .preview,
+.font-mix .chat-bubble,.font-mix .scr-chat-bubble{font-family:var(--font-typewriter);font-size:.92rem}
+.font-typewriter{--font-body:var(--font-typewriter)}
+.font-typewriter .card h2,.font-typewriter .title-input,.font-typewriter .card-body,
+.font-typewriter .modal textarea,.font-typewriter .preview{font-family:var(--font-typewriter)}
+.font-italic .card h2,.font-italic .title-input{font-family:var(--font-italic);font-style:italic}
+.font-italic .card-body,.font-italic .modal textarea,.font-italic .preview{
+  font-family:var(--font-italic);font-style:italic;font-size:1.02rem}
+.font-smallcaps h1,.font-smallcaps .card h2,.font-smallcaps .title-input,
+.font-smallcaps .btn,.font-smallcaps .chip,.font-smallcaps .views button,
+.font-smallcaps .category-tabs button,.font-smallcaps .bottom-nav button{
+  font-variant:small-caps;letter-spacing:.07em}
+.font-normal .card-body,.font-normal .modal textarea{font-family:var(--font-body)}
+.font-normal h1,.font-normal .note-theme-label,.font-normal .smart-label{font-variant:normal;letter-spacing:0}
+
+/* Font-style setting (in More) */
+.font-setting{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.font-option{border:none;background:transparent;color:var(--ink);cursor:pointer;
+  padding:6px 8px;min-height:36px;font-size:.8rem;border-radius:6px;opacity:.75}
+.font-option:hover{opacity:1}
+.font-option.active{opacity:1;font-weight:700;box-shadow:inset 0 -2px 0 var(--accent)}
+.font-option-typewriter{font-family:var(--font-typewriter)}
+.font-option-italic{font-family:var(--font-italic);font-style:italic;font-size:.92rem}
+.font-option-smallcaps{font-variant:small-caps;letter-spacing:.06em}
+
+/* --- Buttons: text first, pill only for the main action --- */
+.btn{border:none;background:transparent;padding:7px 10px;font-size:.82rem;font-weight:700;
+  font-variant:small-caps;letter-spacing:.06em;border-radius:8px;min-height:40px}
+.btn:hover{transform:none;box-shadow:none;text-decoration:underline;text-underline-offset:4px}
+.btn.primary{background:linear-gradient(120deg,var(--accent-strong),var(--accent2-strong));color:#fff;
+  border-radius:999px;padding:8px 18px;text-decoration:none}
+.btn.primary:hover{box-shadow:0 6px 16px rgba(0,0,0,.18)}
+.btn.small{padding:5px 9px;font-size:.78rem;min-height:36px}
+.hero-actions{gap:6px;align-items:center}
+.more-menu-body{gap:4px;align-items:center}
+.text-btn{opacity:.85}
+
+/* Quick capture: one quiet line, small actions */
+.quick-capture{max-width:620px;gap:6px;align-items:center}
+.quick-capture input{border:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent);
+  border-radius:0;background:transparent;padding:8px 4px;font-weight:600}
+.quick-capture input:focus-visible{outline:none;box-shadow:0 2px 0 var(--accent)}
+.quick-capture-btn{flex:none}
+.quick-theme-btn{flex:none;font-size:.78rem}
+@media(max-width:640px){
+  .quick-capture input{flex:1 1 100%;min-height:46px}
+  .quick-capture-btn{flex:0 1 auto;min-height:42px}
+  .quick-theme-btn{flex:0 1 auto;min-height:42px}
+}
+
+/* --- Tabs / chips / tags: words with an underline, no boxes --- */
+.views{gap:2px}
+.views button{padding:7px 9px;font-size:.82rem;font-weight:700;font-variant:small-caps;
+  letter-spacing:.05em;border-radius:6px;min-height:40px;opacity:.8}
+.views button.active{background:transparent;color:var(--ink);opacity:1;transform:none;
+  box-shadow:inset 0 -2.5px 0 var(--accent)}
+.views button b{font-size:.72rem}
+.category-tabs{gap:4px;margin-top:14px}
+.category-tabs button{border:none;background:transparent;padding:7px 10px;font-size:.82rem;
+  font-weight:700;font-variant:small-caps;letter-spacing:.05em;border-radius:6px;min-height:40px;opacity:.8}
+.category-tabs button.active{background:transparent;color:var(--ink);opacity:1;
+  box-shadow:inset 0 -2.5px 0 var(--accent)}
+.view-toggle{gap:2px}
+.tagbar{gap:4px;margin-top:10px}
+.chip{border:none;background:transparent;padding:6px 9px;font-size:.8rem;font-weight:700;
+  border-radius:6px;min-height:38px;opacity:.85}
+.chip:hover{transform:none;text-decoration:underline;text-underline-offset:4px}
+.chip.active{background:transparent;color:var(--ink);opacity:1;box-shadow:inset 0 -2.5px 0 var(--accent)}
+.smart-chip{border:none}
+.card-tags button{background:transparent;padding:3px 6px;font-size:.76rem;text-decoration:underline;
+  text-underline-offset:3px;min-height:32px}
+.card-themed .card-tags button{background:transparent}
+
+/* Search + sort: quiet lines */
+.search{background:transparent;border:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  border-radius:0;padding:6px 2px;min-width:min(200px,100%)}
+.search input{font-weight:600;font-size:.88rem}
+.search:focus-within{outline:none;box-shadow:0 2px 0 var(--accent)}
+.sort{gap:6px}
+.sort select{background:transparent;border:none;border-radius:0;padding:6px 2px;
+  font-size:.84rem;font-weight:700;min-height:40px;color:var(--ink)}
+
+/* --- Note cards: the one box that stays, lighter --- */
+.grid{gap:18px;margin-top:18px}
+.card{border:1px solid rgba(0,0,0,.07);border-left:5px solid var(--bar,#ec4899);
+  border-radius:14px;padding:18px;gap:10px;box-shadow:0 4px 14px rgba(20,10,40,.08)}
+.card:hover{transform:translateY(-3px);box-shadow:0 10px 22px rgba(20,10,40,.14)}
+.card h2{font-size:1rem}
+.card-body{font-size:.9rem;line-height:1.65}
+.card-actions button{background:transparent;color:inherit;border-radius:6px;padding:5px 7px;
+  min-width:38px;min-height:38px}
+.card-actions button:hover{transform:none;background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.card-actions button.danger{background:#b91c1c;color:#fff}
+.card-theme-badge{background:transparent;border:none;padding:2px 4px;font-size:.72rem;
+  font-variant:small-caps;letter-spacing:.04em}
+.card-checklist label{min-height:30px}
+
+/* --- Editor: modal stays, inner boxes go --- */
+.modal.panel{border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);
+  box-shadow:0 18px 44px rgba(15,8,35,.25);border-radius:18px;padding:22px}
+.title-input{font-size:1.12rem;font-weight:700;padding:6px 2px}
+.more-options{border:none;padding:6px 0;margin:10px 0}
+.more-options summary{font-variant:small-caps;letter-spacing:.08em;font-size:.82rem;min-height:40px}
+.custom-bg-box,.smart-box{border:none;background:transparent;padding:8px 0;margin:12px 0}
+.modal textarea{border:none;background:color-mix(in srgb,var(--card) 72%,transparent);
+  border-radius:12px;padding:16px;font-size:.94rem;line-height:1.7}
+.preview{border:none;padding:8px 2px}
+.tags-input input{border:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  border-radius:0;background:transparent;padding:8px 2px}
+.editor-fields{gap:16px}
+.editor-fields input,.editor-fields select{border:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  border-radius:0;background:transparent;padding:7px 2px;min-height:42px}
+.related-item{border:none;background:transparent;border-radius:8px;padding:8px 6px}
+.related-item:hover{transform:none;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.note-theme-option{border:none;background:transparent;border-radius:10px;padding:6px}
+.note-theme-option:hover{transform:none}
+.note-theme-option.active{box-shadow:0 0 0 2px var(--accent)}
+.editor-tools{gap:10px;margin:14px 0}
+.wordcount{font-size:.76rem;font-variant:small-caps;letter-spacing:.05em}
+.swatch{width:30px;height:30px}
+@media(max-width:640px){.swatch{width:38px;height:38px}.modal{padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}}
+
+/* --- Screens: rows and space, not cards-in-cards --- */
+.scr-btn{border:none;background:transparent;padding:7px 10px;font-size:.82rem;font-weight:700;
+  font-variant:small-caps;letter-spacing:.06em;border-radius:8px;min-height:40px}
+.scr-btn-primary{background:linear-gradient(120deg,var(--accent-strong),var(--accent2-strong));color:#fff;border-radius:999px;padding:8px 18px}
+.scr-export-option{border:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 28%,transparent);
+  background:transparent;border-radius:0;padding:14px 4px;min-height:52px}
+.scr-export-option-label{font-variant:small-caps;letter-spacing:.05em;font-size:.9rem}
+.scr-export-option-desc{font-family:var(--font-italic);font-style:italic;font-size:.94rem}
+.scr-calendar-day,.calendar-cell{border:none;background:transparent;border-radius:10px}
+.scr-calendar-day.is-selected,.calendar-cell.selected{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.scr-calendar-weekday{font-variant:small-caps;letter-spacing:.08em;font-size:.74rem}
+.scr-calendar-item,.scr-journal-item{border-left:4px solid var(--accent);background:transparent;
+  border-radius:0;padding:10px 12px}
+.scr-chat-bubble,.chat-bubble{background:color-mix(in srgb,var(--card) 78%,transparent);
+  border-radius:14px;padding:11px 14px}
+.scr-chat-input,.chat-input-row input{border:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent) 55%,transparent);
+  border-radius:0;background:transparent}
+.scr-drawer-item,.scr-drawer-channel{border-radius:8px;padding:11px 10px;font-weight:700}
+.scr-drawer-input,.sync-box input{border:none;border-bottom:1.5px solid color-mix(in srgb,var(--accent) 50%,transparent);
+  border-radius:0;background:transparent;padding:8px 2px}
+.scr-theme-tile,.theme-preview-tile{border-radius:12px}
+.scr-pattern-dot,.pattern-dot{border-width:2px}
+.scr-pin-key,.pin-pad button{border-width:1.5px;background:transparent}
+
+/* --- Bottom nav: flat bar, icon + small label --- */
+.bottom-nav{left:0;right:0;transform:none;bottom:0;max-width:none;justify-content:space-around;
+  background:color-mix(in srgb,var(--bg1) 88%,transparent);backdrop-filter:blur(14px);
+  border:none;border-top:1px solid color-mix(in srgb,var(--accent) 30%,transparent);
+  border-radius:0;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));box-shadow:none}
+.bottom-nav button{display:flex;flex-direction:column;align-items:center;gap:1px;
+  padding:6px 8px;font-size:.68rem;font-weight:700;font-variant:small-caps;letter-spacing:.05em;
+  border-radius:8px;min-height:48px;opacity:.8}
+.bottom-nav button .icon{width:19px;height:19px;margin:0}
+.bottom-nav button.active{background:transparent;color:var(--ink);opacity:1;
+  box-shadow:inset 0 2.5px 0 var(--accent)}
+.fab{width:54px;height:54px;bottom:calc(74px + env(safe-area-inset-bottom,0px));
+  box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.toast{border-width:1.5px;border-radius:14px;font-size:.86rem}
+@media(max-width:640px){
+  .bottom-nav button{padding:6px 5px;font-size:.64rem}
+  .views button,.category-tabs button{min-height:42px}
+  .chip{min-height:40px}
+  .card{padding:16px}
+  .grid{gap:14px}
+}
+/* Flat pass refinements from screenshot check */
+.views button,.category-tabs button,.chip,.font-option,.bottom-nav button{
+  border-radius:0;box-shadow:none;border-bottom:2.5px solid transparent}
+.views button.active,.category-tabs button.active,.chip.active,.font-option.active{
+  box-shadow:none;border-bottom-color:var(--accent)}
+.bottom-nav button{border-bottom:none;border-top:2.5px solid transparent}
+.bottom-nav button.active{box-shadow:none;border-top-color:var(--accent)}
+.hero-actions .btn.primary{flex:0 1 auto}
+.quick-capture-btn{padding:8px 16px}
+.title-input:focus-visible{outline:none;box-shadow:0 2px 0 var(--accent)}
+.views,.tagbar,.theme-picker,.note-theme-picker,.photo-library-strip,.bottom-nav{
+  scrollbar-width:none}
+.views::-webkit-scrollbar,.tagbar::-webkit-scrollbar,.theme-picker::-webkit-scrollbar,
+.note-theme-picker::-webkit-scrollbar,.photo-library-strip::-webkit-scrollbar,
+.bottom-nav::-webkit-scrollbar{display:none}

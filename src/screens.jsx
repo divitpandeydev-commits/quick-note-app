@@ -629,10 +629,10 @@ export function CalendarView({ notes = [], onOpen, onToggleCheck, monthCursor, s
                     aria-label={`Open note ${noteTitle(note)}`}
                     onClick={() => onOpen?.(note)}>
                     <span className="scr-calendar-item-time">
-                      {note.reminderAt ? '⏰ ' : ''}{fmtTime(effectiveTime(note))}
+                      {fmtTime(effectiveTime(note))}
                     </span>
                     <span className="scr-calendar-item-title">
-                      {note.locked ? '🔒 ' : ''}{noteTitle(note)}
+                      {note.locked ? 'Locked · ' : ''}{noteTitle(note)}
                     </span>
                     {!note.locked && previewText(note) && !items.length && (
                       <span className="scr-calendar-item-preview">{previewText(note)}</span>
@@ -708,7 +708,7 @@ export function ChatCapture({ notes = [], onSend, onOpen }) {
             >
               {String(note.title || '').trim() && (
                 <span className="scr-chat-bubble-title">
-                  {note.locked ? '🔒 ' : ''}{note.title}
+                  {note.locked ? 'Locked · ' : ''}{note.title}
                 </span>
               )}
               <span className="scr-chat-bubble-body">
@@ -780,7 +780,7 @@ export function JournalView({ notes = [], onOpen }) {
                   <span className="scr-journal-time">{fmtTime(noteTime(note))}</span>
                   <span className="scr-journal-main">
                     <span className="scr-journal-title">
-                      {note.locked ? '🔒 ' : ''}{noteTitle(note)}
+                      {note.locked ? 'Locked · ' : ''}{noteTitle(note)}
                     </span>
                     {!note.locked && previewText(note) && (
                       <span className="scr-journal-preview">{previewText(note)}</span>
@@ -865,7 +865,7 @@ export function ChannelsDrawer({ open, channels = [], active, onPick, onAdd, onC
                     aria-current={isActive ? 'true' : undefined}
                     onClick={() => onPick?.(ch.name, ch)}
                   >
-                    <span className="scr-drawer-channel-hash" aria-hidden="true">{ch.icon || '#'}</span>
+                    <span className="scr-drawer-channel-hash" aria-hidden="true">#</span>
                     <span className="scr-drawer-channel-name">{ch.name}</span>
                     {n != null && <span className="scr-drawer-channel-count">{n}</span>}
                   </button>
