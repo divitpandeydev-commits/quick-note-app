@@ -1,42 +1,72 @@
-# Quick Note Application — VirtualWorks Task 2
+# Quick Note App ✦ Anime Edition
 
-A single-page application where you write a note, save it, the note is
-sent to a Python (Flask) backend, stored in a SQLite database, and
-displayed on the same page. Notes can be edited and deleted, and each
-note shows the time it was saved.
+A fast, joyful notes app with an original anime-inspired look: six hand-drawn
+SVG mascots, six animated worlds, sakura petals, speed lines, aura bursts and
+transformation-style theme switches — wrapped around a complete notes app.
 
-## How it works
+> **Original artwork note:** every mascot, scene and effect in this project was
+> created from scratch in code (inline SVG + CSS) for this app, inspired by
+> general anime aesthetics and tropes (chibi proportions, speed lines, sakura,
+> power-up auras, starry skies). No copyrighted characters, artwork,
+> screenshots, or video clips are used or embedded anywhere.
 
-- Frontend: one page (`templates/index.html`) with a "New Note" box and
-  a "Your Saved Notes" list. It talks to the backend with `fetch()`.
-- Backend: Flask (`app.py`) with a REST API:
-  - `GET /api/notes` — list all notes (newest first)
-  - `POST /api/notes` — save a new note (`{"text": "..."}`)
-  - `PUT /api/notes/<id>` — edit a note
-  - `DELETE /api/notes/<id>` — delete a note
-- Database: SQLite (`notes.db`, created automatically), table `notes`
-  with `id`, `text`, `created_at`, `updated_at`.
+## Features
+
+- Create, edit and delete notes; pin/favourite; archive; trash with restore
+  and delete-forever
+- Markdown-lite rendering: `**bold**`, `*italic*`, `` `code` ``, `#` headings,
+  `-` lists and `- [ ]` task items (HTML in notes is escaped, never injected)
+- Tags with one-click tag filtering, live search across title/body/tags
+- Note colours (7), word count, sort options (pinned/newest/title/length…)
+- Persistence in `localStorage`; export/import notes as JSON (validated)
+- Empty states and toast notifications with mascot reactions
+- Power-up burst animation on save/pin; transformation flash on theme switch
+- Animated particle backgrounds per theme; card entrance/hover animations;
+  mascot idle bobbing and blinking
+- Respects `prefers-reduced-motion`; responsive layout; keyboard accessible
+
+## Themes & mascots (all original)
+
+| Theme | Mascot | Mood |
+|---|---|---|
+| Sakura Library | Hana, cat-eared librarian | Falling petals, warm paper |
+| Shadow Scroll | Kage, chibi ninja note-keeper | Speed lines, midnight ink |
+| Starlight Scribe | Mimi, magical-girl scribe | Sparkles, transformation glow |
+| Mecha Hangar | Rex, mecha pilot | Rising aura, steel sky |
+| Bamboo Verse | Ren, samurai poet | Drifting leaves, calm ink |
+| Star Cadet | Nova, space cadet | Shonen starfield, comet glow |
+
+## Tech stack
+
+React 18 + Vite 5. No image assets — all artwork is inline SVG/CSS in code.
+Fonts load from Google Fonts with system-font fallbacks, so the app still
+works offline. Note logic lives in framework-free modules (`src/store.js`,
+`src/markdown.js`) so it can be unit-tested directly.
 
 ## Run it
 
 ```bash
-python -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py
+npm install
+npm run dev      # local dev server
+npm run build    # production build into dist/
+npm run preview  # preview the production build
 ```
 
-Then open http://127.0.0.1:5000 in a browser.
+## Keyboard shortcuts
 
-## Files
+| Shortcut | Action |
+|---|---|
+| `Ctrl+K` | Focus search |
+| `Ctrl+N` | New note |
+| `Ctrl+S` | Save note (in editor) |
+| `Esc` | Close editor / clear search & tag filter |
 
-- `app.py` — Flask backend + SQLite database
-- `templates/index.html` — the single page
-- `static/style.css` — styling
-- `requirements.txt` — Flask dependency
-- `notes.db` — created on first run (not in the repo)
+## Testing
 
-## Submitting to VirtualWorks
+```bash
+npm test
+```
 
-Push this folder to a GitHub repo and submit that repo link in the
-VirtualWorks workspace under Task 2, "Quick Note Application".
-(A video walkthrough link is also accepted instead.)
+Unit tests (Node's built-in test runner, no extra dependency) cover the note
+store — CRUD, pin/archive/trash, search, tags, sorting, import/export
+validation — and the markdown-lite parser, including HTML-escaping safety.
