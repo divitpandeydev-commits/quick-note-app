@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { THEMES, PARTICLE_TYPES, CELEBRATION_TYPES } from './themes.js';
+
+const REQUIRED_VARS = ['--bg1', '--bg2', '--bg3', '--ink', '--muted', '--accent', '--accent2',
+  '--card', '--panel', '--accent-strong', '--accent2-strong', '--focus', '--radius',
+  '--radius-sm', '--font-display', '--font-body', '--motion-quick', '--motion-standard',
+  '--motion-celebrate', '--ease-playful', '--ease-overshoot'];
+
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('twelve themes: original six untouched ids plus six dark originals', () => {
+  assert.deepEqual(THEMES.map((t) => t.id), [
+    'sakura', 'ninja', 'magic', 'mecha', 'samurai', 'space',
+    'devil-pact', 'twin-shadow', 'yin-yang-dragon', 'gothic-hunter',
+    'monarch-domain', 'crimson-samurai',
+  ]);
+  assert.equal(new Set(THEMES.map((t) => t.mascot)).size, 12);
+});
+
+test('every theme is a full token set with known particle/celebration types', () => {
+  for (const t of THEMES) {
+    for (const v of REQUIRED_VARS) assert.ok(t.vars[v], `${t.id} missing ${v}`);
+    assert.ok(PARTICLE_TYPES.includes(t.particles), `${t.id} particle ${t.particles}`);
+    assert.ok(CELEBRATION_TYPES.includes(t.celebration || 'burst'), `${t.id} celebration`);
+    assert.ok(t.name && t.who && t.desc && t.personality, `${t.id} labels`);
+  }
+});
+
+test('text contrast is at least 4.5:1 in every theme', () => {
+  for (const t of THEMES) {
+    const v = t.vars;
+    for (const bg of ['--bg1', '--bg2', '--bg3', '--card']) {
+      assert.ok(contrast(v['--ink'], v[bg]) >= 4.5, `${t.id} ink on ${bg}: ${contrast(v['--ink'], v[bg]).toFixed(2)}`);
+      assert.ok(contrast(v['--muted'], v[bg]) >= 4.5, `${t.id} muted on ${bg}: ${contrast(v['--muted'], v[bg]).toFixed(2)}`);
+    }
+    // White button text sits on the strong accent gradient ends.
+    assert.ok(contrast('#ffffff', v['--accent-strong']) >= 4.5, `${t.id} white on accent-strong`);
+    assert.ok(contrast('#ffffff', v['--accent2-strong']) >= 4.5, `${t.id} white on accent2-strong`);
+    // Focus ring is a UI component: at least 3:1 against the page ground.
+    assert.ok(contrast(v['--focus'], v['--bg1']) >= 3, `${t.id} focus on bg1`);
+  }
+});
+
+test('no copyrighted character or franchise names in theme data', () => {
+  const banned = ['asta', 'liebe', 'gojo', 'megumi', 'sukuna', 'jinwoo', 'levi',
+    'bloodborne', 'ghost', 'black clover', 'jujutsu', 'solo leveling',
+    'attack on titan', 'call of duty'];
+  const text = JSON.stringify(THEMES).toLowerCase();
+  for (const name of banned) assert.ok(!text.includes(name), `theme data must not name ${name}`);
+});

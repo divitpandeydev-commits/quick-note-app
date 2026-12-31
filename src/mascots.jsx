@@ -1,25 +1,18 @@
 import React from 'react';
 import { normalizeExpression, EXPRESSION_LABELS } from './expression.js';
+import { THEMES } from './themes.js';
+
+export { THEMES };
 
 // All mascots below are ORIGINAL characters invented for this app and drawn
 // entirely as inline SVG in code. They are inspired by general anime tropes
 // (chibi proportions, speed lines, sakura, aura) — no copyrighted character,
-// artwork, screenshot, or clip is used anywhere.
+// artwork, screenshot, or clip is used anywhere. The dark collection takes
+// only a general aesthetic direction (dark / black-white / powerful) from
+// reference mood images: every silhouette, costume and prop is invented here
+// (horned imp archivist, shadow wolf pup, twin-dragon sprite, lantern
+// keeper, hooded sovereign, maple ronin) and resembles no existing character.
 
-export const THEMES = [
-  { id: 'sakura', mascot: 'hana', name: 'Sakura Library', who: 'Hana, cat-eared librarian', desc: 'Falling petals & warm paper', particles: 'sakura', personality: 'playful-soft',
-    vars: { '--bg1': '#fff1f6', '--bg2': '#ffe0ec', '--bg3': '#e8f6ff', '--ink': '#43263a', '--muted': '#7a4a68', '--accent': '#ec4899', '--accent2': '#f59e0b', '--card': '#fffafc', '--panel': 'rgba(255,255,255,.82)' , '--accent-strong': '#be185d', '--accent2-strong': '#b45309', '--focus': '#be185d', '--radius': '22px', '--radius-sm': '10px', '--font-display': '"Space Grotesk",Nunito,system-ui,sans-serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '140ms', '--motion-standard': '240ms', '--motion-celebrate': '720ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
-  { id: 'ninja', mascot: 'kage', name: 'Shadow Scroll', who: 'Kage, chibi ninja note-keeper', desc: 'Speed lines & midnight ink', particles: 'speed', personality: 'playful-sharp',
-    vars: { '--bg1': '#14142b', '--bg2': '#23234a', '--bg3': '#3b1454', '--ink': '#f3f0ff', '--muted': '#b9b3e0', '--accent': '#38bdf8', '--accent2': '#facc15', '--card': '#222244', '--panel': 'rgba(28,28,58,.85)' , '--accent-strong': '#0369a1', '--accent2-strong': '#a16207', '--focus': '#facc15', '--radius': '14px', '--radius-sm': '10px', '--font-display': '"Space Grotesk",system-ui,sans-serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '140ms', '--motion-standard': '240ms', '--motion-celebrate': '720ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
-  { id: 'magic', mascot: 'mimi', name: 'Starlight Scribe', who: 'Mimi, magical-girl scribe', desc: 'Sparkles & transformation glow', particles: 'sparkle', personality: 'playful-bouncy',
-    vars: { '--bg1': '#fdf4ff', '--bg2': '#f5d0fe', '--bg3': '#dbeafe', '--ink': '#4a1d5e', '--muted': '#7c4a8f', '--accent': '#c026d3', '--accent2': '#06b6d4', '--card': '#fffafd', '--panel': 'rgba(255,255,255,.84)' , '--accent-strong': '#a21caf', '--accent2-strong': '#0e7490', '--focus': '#a21caf', '--radius': '24px', '--radius-sm': '10px', '--font-display': '"Space Grotesk",Nunito,system-ui,sans-serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '140ms', '--motion-standard': '240ms', '--motion-celebrate': '720ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
-  { id: 'mecha', mascot: 'rex', name: 'Mecha Hangar', who: 'Rex, mecha pilot', desc: 'Aura charge & steel sky', particles: 'aura', personality: 'playful-mechanical',
-    vars: { '--bg1': '#0f172a', '--bg2': '#172554', '--bg3': '#422006', '--ink': '#eef6ff', '--muted': '#a9bcd8', '--accent': '#f97316', '--accent2': '#22d3ee', '--card': '#1b2a4a', '--panel': 'rgba(15,30,58,.87)' , '--accent-strong': '#c2410c', '--accent2-strong': '#0e7490', '--focus': '#22d3ee', '--radius': '12px', '--radius-sm': '10px', '--font-display': '"Space Grotesk",system-ui,sans-serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '140ms', '--motion-standard': '240ms', '--motion-celebrate': '720ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
-  { id: 'samurai', mascot: 'ren', name: 'Bamboo Verse', who: 'Ren, samurai poet', desc: 'Drifting leaves & calm ink', particles: 'leaf', personality: 'playful-calm',
-    vars: { '--bg1': '#f4fbef', '--bg2': '#dcf2d0', '--bg3': '#fef3c7', '--ink': '#24351f', '--muted': '#54684a', '--accent': '#16a34a', '--accent2': '#dc2626', '--card': '#fdfff8', '--panel': 'rgba(255,255,255,.84)' , '--accent-strong': '#15803d', '--accent2-strong': '#b91c1c', '--focus': '#15803d', '--radius': '16px', '--radius-sm': '10px', '--font-display': '"Space Grotesk",Nunito,system-ui,sans-serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '140ms', '--motion-standard': '240ms', '--motion-celebrate': '720ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
-  { id: 'space', mascot: 'nova', name: 'Star Cadet', who: 'Nova, space cadet', desc: 'Shonen starfield & comet trails', particles: 'stars', personality: 'playful-floaty',
-    vars: { '--bg1': '#070b24', '--bg2': '#1e1b4b', '--bg3': '#082f49', '--ink': '#eef2ff', '--muted': '#a5b4fc', '--accent': '#818cf8', '--accent2': '#f472b6', '--card': '#1d2150', '--panel': 'rgba(22,24,66,.87)' , '--accent-strong': '#4f46e5', '--accent2-strong': '#be185d', '--focus': '#f472b6', '--radius': '20px', '--radius-sm': '10px', '--font-display': '"Space Grotesk",system-ui,sans-serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '140ms', '--motion-standard': '240ms', '--motion-celebrate': '720ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
-];
 
 const PALETTES = {
   hana: { hair: '#f9a8d4', hairD: '#ec4899', skin: '#ffe4d6', outfit: '#fff7ed', accent: '#ec4899', eye: '#7c2d4e' },
@@ -28,6 +21,13 @@ const PALETTES = {
   rex: { hair: '#fb923c', hairD: '#ea580c', skin: '#ffdcb8', outfit: '#334155', accent: '#f97316', eye: '#431407' },
   ren: { hair: '#365314', hairD: '#1a2e05', skin: '#ffe0bd', outfit: '#ecfccb', accent: '#16a34a', eye: '#1a2e05' },
   nova: { hair: '#93c5fd', hairD: '#2563eb', skin: '#e7f0ff', outfit: '#e0e7ff', accent: '#818cf8', eye: '#1e3a8a' },
+  // Dark collection palettes (original mascots).
+  vex: { hair: '#26202b', hairD: '#0d0a12', skin: '#f3e9e4', outfit: '#241722', accent: '#ef4444', eye: '#7f1d1d' },
+  yoru: { hair: '#232936', hairD: '#0b0e14', skin: '#e8edf5', outfit: '#171c26', accent: '#e2e8f0', eye: '#0f172a' },
+  ryu: { hair: '#f5f5f4', hairD: '#292524', skin: '#fafaf9', outfit: '#1c1e24', accent: '#e7e5e4', eye: '#1c1917' },
+  silas: { hair: '#3a3f45', hairD: '#14181d', skin: '#e8ddcb', outfit: '#232a30', accent: '#f59e0b', eye: '#292524' },
+  kuro: { hair: '#111827', hairD: '#030712', skin: '#e6edf9', outfit: '#0b1226', accent: '#38bdf8', eye: '#1e3a8a' },
+  akari: { hair: '#1f1418', hairD: '#0c0709', skin: '#ffe4e0', outfit: '#2a121c', accent: '#f43f5e', eye: '#4c0519' },
 };
 
 function Face({ p, mood }) {
@@ -66,6 +66,65 @@ function Face({ p, mood }) {
   </>);
 }
 
+// Yoru — original shadow wolf pup (quadruped silhouette, not a human form).
+function WolfPup({ p, mood }) {
+  const eye = mood === 'success'
+    ? <><path d="M42 58 Q48 51 54 58 M66 58 Q72 51 78 58" stroke="#e2e8f0" strokeWidth="4" fill="none" strokeLinecap="round" /></>
+    : mood === 'error'
+      ? <><path d="M42 50 L54 55 M78 50 L66 55" stroke="#e2e8f0" strokeWidth="3.5" strokeLinecap="round" /><circle cx="48" cy="60" r="3.4" fill="#f8fafc" /><circle cx="72" cy="60" r="3.4" fill="#f8fafc" /></>
+      : mood === 'empty'
+        ? <><ellipse cx="48" cy="60" rx="4" ry="3" fill="#cbd5e1" /><ellipse cx="72" cy="60" rx="4" ry="3" fill="#cbd5e1" /></>
+        : <g className="mascot-eyes"><ellipse cx="48" cy="58" rx="4.5" ry="7" fill="#f8fafc" /><ellipse cx="72" cy="58" rx="4.5" ry="7" fill="#f8fafc" /><circle cx="49.5" cy="55" r="1.6" fill="#0f172a" /><circle cx="73.5" cy="55" r="1.6" fill="#0f172a" /></g>;
+  const mouth = mood === 'success' ? <path d="M52 78 Q60 87 68 78 Q60 83 52 78" fill="#fda4af" />
+    : mood === 'error' ? <path d="M52 81 q4-3.5 8 0 q4 3.5 8 0" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
+    : mood === 'empty' ? <path d="M55 80 H65" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+    : <path d="M53 78 Q60 84 67 78" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />;
+  return (<>
+    <path d="M88 96 Q112 88 106 62 Q96 84 82 86 Z" fill={p.hairD} />{/* tail */}
+    <path d="M34 112 Q36 88 60 86 Q84 88 86 112 Z" fill={p.outfit} stroke={p.hairD} strokeWidth="2" />
+    <path d="M30 44 L22 14 L50 30 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2" /><path d="M33 36 L29 22 L44 30 Z" fill="#94a3b8" />
+    <path d="M90 44 L98 14 L70 30 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2" /><path d="M87 36 L91 22 L76 30 Z" fill="#94a3b8" />
+    <ellipse cx="60" cy="60" rx="36" ry="34" fill={p.hair} stroke={p.hairD} strokeWidth="2" />
+    <path d="M38 44 Q60 30 82 44 Q74 34 60 36 Q46 34 38 44Z" fill={p.skin} opacity=".9" />{/* moonlit brow tuft */}
+    <ellipse cx="60" cy="76" rx="17" ry="13" fill={p.skin} />
+    <path d="M54 70 Q60 66 66 70 Q64 76 60 76 Q56 76 54 70Z" fill="#0f172a" />{/* nose */}
+    {eye}{mouth}
+    <path d="M44 100 l6 6 6-6 6 6 6-6" fill="none" stroke={p.accent} strokeWidth="3" strokeLinecap="round" />{/* collar zigzag */}
+    {mood === 'success' && <g className="mascot-sparkles" fill="#e2e8f0"><circle cx="22" cy="52" r="3" /><circle cx="100" cy="44" r="2.5" /><circle cx="96" cy="70" r="2" /></g>}
+  </>);
+}
+
+// Ryu — original twin-dragon sprite coiled around a balance orb.
+function DragonSprite({ p, mood }) {
+  const eye = mood === 'success'
+    ? <><path d="M44 56 Q50 49 56 56 M64 56 Q70 49 76 56" stroke={p.eye} strokeWidth="4" fill="none" strokeLinecap="round" /></>
+    : mood === 'error'
+      ? <><path d="M44 47 L56 52 M76 47 L64 52" stroke={p.eye} strokeWidth="3.5" strokeLinecap="round" /><circle cx="50" cy="58" r="3.4" fill={p.eye} /><circle cx="70" cy="58" r="3.4" fill={p.eye} /></>
+      : mood === 'empty'
+        ? <><ellipse cx="50" cy="58" rx="4" ry="3" fill={p.eye} /><ellipse cx="70" cy="58" rx="4" ry="3" fill={p.eye} /></>
+        : <g className="mascot-eyes"><ellipse cx="50" cy="56" rx="4.5" ry="7" fill={p.eye} /><ellipse cx="70" cy="56" rx="4.5" ry="7" fill={p.eye} /><circle cx="51.5" cy="53" r="1.6" fill="#fff" /><circle cx="71.5" cy="53" r="1.6" fill="#fff" /></g>;
+  const mouth = mood === 'success' ? <path d="M52 70 Q60 79 68 70 Q60 75 52 70" fill="#9d3b54" />
+    : mood === 'error' ? <path d="M52 73 q4-3.5 8 0 q4 3.5 8 0" stroke="#9d3b54" strokeWidth="3" fill="none" strokeLinecap="round" />
+    : mood === 'empty' ? <path d="M55 72 H65" stroke="#9d3b54" strokeWidth="3" strokeLinecap="round" />
+    : <path d="M53 70 Q60 76 67 70" stroke="#9d3b54" strokeWidth="3" fill="none" strokeLinecap="round" />;
+  return (<>
+    <path d="M28 108 Q14 84 34 72 Q52 62 60 78 Q68 94 88 90 Q104 86 100 104 Q78 118 52 114 Q36 112 28 108Z" fill={p.outfit} stroke={p.hairD} strokeWidth="2" />{/* coiled body */}
+    <path d="M36 100 q6-5 12 0 M58 106 q6-5 12 0 M78 98 q6-5 12 0" fill="none" stroke="#f5f5f4" strokeWidth="2.5" strokeLinecap="round" opacity=".8" />{/* scale arcs */}
+    <path d="M34 40 Q20 24 30 10 Q38 24 46 30Z" fill="#f5f5f4" stroke={p.hairD} strokeWidth="2" />{/* white horn */}
+    <path d="M86 40 Q100 24 90 10 Q82 24 74 30Z" fill="#292524" stroke="#0c0a09" strokeWidth="2" />{/* black horn */}
+    <ellipse cx="60" cy="56" rx="33" ry="31" fill={p.skin} stroke={p.hairD} strokeWidth="2" />
+    <path d="M28 50 Q30 24 60 23 Q90 24 92 50 Q82 34 70 40 Q72 30 60 29 Q46 30 50 42 Q36 36 28 50Z" fill="#292524" />{/* dark mane */}
+    <path d="M30 66 q-12 2-16 10 M90 66 q12 2 16 10" fill="none" stroke={p.hairD} strokeWidth="2.5" strokeLinecap="round" />{/* whiskers */}
+    {eye}{mouth}
+    <g>{/* balance orb: half light, half dark, each with the other's dot */}
+      <circle cx="60" cy="96" r="13" fill="#fafaf9" stroke={p.hairD} strokeWidth="2" />
+      <path d="M60 83 a13 13 0 0 1 0 26 a6.5 6.5 0 0 1 0-13 a6.5 6.5 0 0 0 0-13Z" fill="#1c1917" />
+      <circle cx="60" cy="89.5" r="2.2" fill="#fafaf9" /><circle cx="60" cy="102.5" r="2.2" fill="#1c1917" />
+    </g>
+    {mood === 'success' && <g className="mascot-sparkles" fill="#e7e5e4"><circle cx="20" cy="44" r="3" /><circle cx="102" cy="40" r="2.5" /></g>}
+  </>);
+}
+
 export function Mascot({ id, size = 96, mood = 'idle', className = '', decorative = false }) {
   const p = PALETTES[id] || PALETTES.hana;
   const expression = normalizeExpression(mood);
@@ -74,6 +133,7 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
     <svg className={`mascot mascot-${expression} ${className}`} data-expression={expression} width={size} height={size} viewBox="0 0 120 120" {...a11y}>
       <g className="mascot-pose">
       <ellipse cx="60" cy="112" rx="30" ry="6" fill="#000" opacity=".14" />
+      {id === 'yoru' ? <WolfPup p={p} mood={mood} /> : id === 'ryu' ? <DragonSprite p={p} mood={mood} /> : (<>
       {/* body */}
       <path d="M38 112 Q40 88 60 86 Q80 88 82 112 Z" fill={p.outfit} stroke={p.hairD} strokeWidth="2" />
       <path d="M52 90 L60 100 L68 90" fill="none" stroke={p.accent} strokeWidth="3.5" strokeLinecap="round" />
@@ -121,25 +181,73 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
         <path d="M30 36 Q44 22 66 24" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".8" />
         <circle cx="60" cy="102" r="8" fill="#facc15" stroke="#eab308" strokeWidth="2" /><path d="M60 97 l1.6 3.4 3.7.5 -2.7 2.6.7 3.7 -3.3-1.8 -3.3 1.8.7-3.7 -2.7-2.6 3.7-.5 Z" fill="#fff7ed" />
       </>)}
+      {/* Dark collection accessories — invented props, no copied costume. */}
+      {id === 'vex' && (<>
+        <path d="M34 34 Q14 30 12 8 Q30 14 40 26Z" fill="#171019" stroke="#000" strokeWidth="2" />{/* curved horn */}
+        <path d="M86 34 Q106 30 108 8 Q90 14 80 26Z" fill="#171019" stroke="#000" strokeWidth="2" />
+        <path d="M30 92 Q8 84 6 62 Q22 74 34 78Z M90 92 Q112 84 114 62 Q98 74 86 78Z" fill="#2b1420" opacity=".92" />{/* small bat wings */}
+        <path d="M40 86 Q60 96 80 86 L78 98 Q60 106 42 98Z" fill="#b91c1c" />{/* ember scarf */}
+        <path d="M55 76 l3 7 3-7Z" fill="#fff" />{/* single fang */}
+        <rect x="48" y="100" width="24" height="15" rx="2" fill="#171019" stroke="#ef4444" strokeWidth="2.5" /><path d="M60 100 v15" stroke="#ef4444" strokeWidth="2" />{/* pact ledger */}
+      </>)}
+      {id === 'silas' && (<>
+        <path d="M18 44 Q60 26 102 44 L96 52 Q60 40 24 52Z" fill="#14181d" />{/* wide hunter hat brim */}
+        <path d="M38 40 Q42 14 60 13 Q78 14 82 40 Q60 32 38 40Z" fill="#232a30" stroke="#0b0e11" strokeWidth="2" />
+        <path d="M34 88 Q60 100 86 88 L90 112 L30 112Z" fill="#1b2229" />{/* cloak */}
+        <path d="M92 78 v6" stroke="#a8a29e" strokeWidth="3" strokeLinecap="round" />
+        <rect x="84" y="84" width="16" height="22" rx="3" fill="#292524" stroke="#f59e0b" strokeWidth="2.5" />
+        <circle cx="92" cy="95" r="5" fill="#fcd34d" className="mascot-blink-dot" />{/* lantern */}
+      </>)}
+      {id === 'kuro' && (<>
+        <path d="M24 70 Q18 22 60 16 Q102 22 96 70 Q92 38 60 34 Q28 38 24 70Z" fill="#0b1226" stroke="#38bdf8" strokeWidth="2" />{/* hood */}
+        <path d="M60 8 l5 12 -5-3 -5 3Z" fill="#38bdf8" />{/* crown shard */}
+        <path d="M64 88 L52 104 h8 L54 116 L72 98 h-9 L70 88Z" fill="#7dd3fc" />{/* lightning sigil */}
+        <path d="M30 96 q-8 8-4 16 M90 96 q8 8 4 16" fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" opacity=".8" />
+      </>)}
+      {id === 'akari' && (<>
+        <circle cx="60" cy="13" r="8" fill={p.hairD} /><path d="M60 20 V30" stroke={p.hairD} strokeWidth="5" />{/* topknot */}
+        <path d="M84 26 l4 10 10-3 -7 8 5 9 -10-4 -6 8 1-11 -10-4 11-3Z" fill="#e11d48" opacity=".95" />{/* maple leaf */}
+        <path d="M26 92 Q40 84 52 90 L50 102 Q36 104 26 100Z M94 92 Q80 84 68 90 L70 102 Q84 104 94 100Z" fill="#3f1220" stroke="#881337" strokeWidth="2" />{/* armour plates */}
+        <path d="M16 110 L76 88" stroke="#292524" strokeWidth="6" strokeLinecap="round" /><path d="M72 90 L98 80" stroke="#e7e5e4" strokeWidth="5" strokeLinecap="round" />{/* sheathed blade */}
+      </>)}
+      </>)}
       </g>
     </svg>
   );
 }
 
-export function Burst({ color = '#facc15' }) {
+// Celebration variants share one choreography (anticipation -> burst ->
+// overshoot settle -> stillness, in CSS) and swap the particle shapes:
+// ember = rising sparks, shade = ink wisps, orbit = twin circling orbs,
+// lantern = warm glow rings, lightning = jagged bolts, maple = red leaves.
+export function Burst({ color = '#facc15', variant = 'burst' }) {
   const rays = Array.from({ length: 12 }, (_, i) => i * 30);
   const dots = Array.from({ length: 16 }, (_, i) => i * 22.5);
+  const shape = (deg, i) => {
+    const style = { '--angle': `${deg}deg`, '--dist': `${72 + (i % 4) * 14}px`, animationDelay: `${(i % 5) * 18}ms` };
+    const fill = i % 2 ? '#fff' : color;
+    if (variant === 'lightning') return <path key={deg} className="burst-dot" d="M100 92 L92 108 h6 L94 122 L110 102 h-7 L108 92Z" fill={fill} style={style} />;
+    if (variant === 'maple') return <path key={deg} className="burst-dot" d="M100 90 l3 8 8-2 -6 6 4 7 -9-3 -5 7 0-9 -8-3 9-2Z" fill={i % 2 ? '#fb7185' : color} style={style} />;
+    if (variant === 'shade') return <path key={deg} className="burst-dot" d="M100 88 q8 10 0 24 q-8-14 0-24Z" fill={i % 2 ? '#cbd5e1' : color} opacity=".9" style={style} />;
+    if (variant === 'ember') return <path key={deg} className="burst-dot" d="M100 88 q6 9 0 18 q-6-9 0-18Z" fill={i % 2 ? '#fdba74' : color} style={style} />;
+    return <circle key={deg} className="burst-dot" cx="100" cy="100" r={i % 2 ? 4 : 6} fill={fill} style={style} />;
+  };
   return (
-    <svg className="burst-svg" viewBox="0 0 200 200" aria-hidden="true">
+    <svg className={`burst-svg burst-${variant}`} viewBox="0 0 200 200" aria-hidden="true">
       <circle className="burst-ring" cx="100" cy="100" r="46" fill="none" stroke={color} strokeWidth="5" />
       <circle className="burst-ring burst-ring-late" cx="100" cy="100" r="46" fill="none" stroke="#fff" strokeWidth="3" />
+      {variant === 'orbit' && (<g className="burst-orbit">
+        <circle cx="100" cy="34" r="11" fill="#fafaf9" stroke="#292524" strokeWidth="2" /><circle cx="100" cy="34" r="3.5" fill="#1c1917" />
+        <circle cx="100" cy="166" r="11" fill="#1c1917" stroke="#fafaf9" strokeWidth="2" /><circle cx="100" cy="166" r="3.5" fill="#fafaf9" />
+      </g>)}
+      {variant === 'lantern' && (<>
+        <circle cx="100" cy="100" r="58" fill={color} opacity=".16" />
+        <rect x="86" y="76" width="28" height="42" rx="6" fill="none" stroke={color} strokeWidth="4" />
+      </>)}
       {rays.map((deg) => (
         <path key={deg} d="M100 100 L94 18 L106 18 Z" fill={color} opacity=".85" transform={`rotate(${deg} 100 100)`} />
       ))}
-      {dots.map((deg, i) => (
-        <circle key={deg} className="burst-dot" cx="100" cy="100" r={i % 2 ? 4 : 6} fill={i % 2 ? '#fff' : color}
-          style={{ '--angle': `${deg}deg`, '--dist': `${72 + (i % 4) * 14}px`, animationDelay: `${(i % 5) * 18}ms` }} />
-      ))}
+      {dots.map(shape)}
       <circle cx="100" cy="100" r="34" fill="#fff" opacity=".95" />
       <circle cx="100" cy="100" r="22" fill={color} />
       <path className="burst-check" d="M88 101 l9 9 16-18" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />

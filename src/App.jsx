@@ -161,7 +161,7 @@ export default function App() {
       <Particles type={theme.particles} />
       <div className="speedlines" aria-hidden="true" />
       {transforming && <div className="transform-flash" aria-hidden="true"><Mascot id={theme.mascot} size={150} mood="success" decorative /><p>TRANSFORM!</p></div>}
-      {burst > 0 && <div className="burst" key={burst} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setBurst(0); }}><Burst color={theme.vars['--accent2']} /></div>}
+      {burst > 0 && <div className="burst" key={burst} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setBurst(0); }}><Burst color={theme.vars['--accent2']} variant={theme.celebration || 'burst'} /></div>}
 
       <header className="hero panel">
         <div className="hero-mascot"><Mascot id={theme.mascot} size={118} mood={heroMood} /></div>

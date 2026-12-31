@@ -1,14 +1,18 @@
 # Quick Note App ✦ Anime Edition
 
-A fast, joyful notes app with an original anime-inspired look: six hand-drawn
-SVG mascots, six animated worlds, sakura petals, speed lines, aura bursts and
-transformation-style theme switches — wrapped around a complete notes app.
+A fast, joyful notes app with an original anime-inspired look: twelve
+hand-drawn SVG mascots, twelve animated worlds (six bright, six dark),
+sakura petals, speed lines, aura bursts and transformation-style theme
+switches — wrapped around a complete notes app.
 
 > **Original artwork note:** every mascot, scene and effect in this project was
 > created from scratch in code (inline SVG + CSS) for this app, inspired by
 > general anime aesthetics and tropes (chibi proportions, speed lines, sakura,
-> power-up auras, starry skies). No copyrighted characters, artwork,
-> screenshots, or video clips are used or embedded anywhere.
+> power-up auras, starry skies). The dark collection takes only a general
+> aesthetic direction (dark, black-and-white, powerful) from reference mood
+> images — every mascot silhouette, costume and prop was invented for this
+> app. No copyrighted characters, artwork, screenshots, or video clips are
+> used or embedded anywhere.
 
 ## Features
 
@@ -27,7 +31,9 @@ transformation-style theme switches — wrapped around a complete notes app.
   layout; keyboard accessible with visible focus, labelled icon buttons,
   `aria-live` toasts and >=24px touch targets
 - Mascot expression states bound to real state — idle (breathing/blinking),
-  empty, success (save/pin/import celebration) and error — for all six mascots
+  empty, success (save/pin/import celebration) and error — for all twelve mascots
+- Per-theme celebration variants: ember sparks, ink wisps, orbiting twin
+  orbs, lantern glow, blue lightning bolts and falling maple leaves
 - Quick capture: type one line in the hero and press Enter to save a note;
   `Ctrl+K` jumps to search from anywhere
 - Each theme is a full token set (palette, type, radius, motion personality)
@@ -43,6 +49,12 @@ transformation-style theme switches — wrapped around a complete notes app.
 | Mecha Hangar | Rex, mecha pilot | Rising aura, steel sky |
 | Bamboo Verse | Ren, samurai poet | Drifting leaves, calm ink |
 | Star Cadet | Nova, space cadet | Shonen starfield, comet glow |
+| Devil Pact | Vex, horned imp archivist | Black, bone-white & ember red |
+| Twin Shadow | Yoru, shadow wolf pup | Ink shadows, moonlit white |
+| Yin-Yang Dragon | Ryu, twin-dragon sprite | Balance of black & white scales |
+| Gothic Hunter | Silas, lantern keeper | Fog, stone & lantern gold |
+| Monarch's Domain | Kuro, hooded shadow sovereign | Void black, blue lightning |
+| Crimson Samurai | Akari, crimson maple ronin | Black armour, falling red maple |
 
 ## Tech stack
 
