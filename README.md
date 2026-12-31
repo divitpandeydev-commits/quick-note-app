@@ -83,12 +83,34 @@ switches — wrapped around a complete notes app.
 
 The five devotional themes use original sacred motifs drawn in code (diya
 flame, lotus, temple bell and shikhara silhouette, peacock feather, kalash
-and conch). No deity is depicted and no religious artwork or photo is used;
-mascots are respectful symbolic companions.
+and conch). No deity is depicted; mascots are respectful symbolic companions.
+
+**Theme background images:** 16 of the 17 themes carry a free-licence
+(Pexels License) photograph background — cherry blossoms, bamboo forest,
+Milky Way, robot, astronaut, fire sparks, black wolf, lantern street,
+lightning, maple trees and the five devotional scenes — shown in the theme
+picker tiles, on note cards and in the editor, always under a contrast
+overlay (text stays ≥4.5:1, test-enforced). Photographers and licence
+evidence are credited in [CREDITS.md](CREDITS.md). Yin-Yang Dragon keeps
+its original drawn twin-dragon scene (no verified free dragon photo was
+found). The six dark themes also have original inspired silhouette scenes
+drawn in code (`src/scenes.jsx` — ember horns, moonlit wolf, twin-dragon
+orbit, lantern street, lightning throne, maple + katana), so they stay
+rich offline even if the photo CDN is unreachable. No copyrighted
+characters or artwork are reproduced anywhere.
+
+**Your own gallery background:** in the editor, "📷 Gallery se photo
+chuno" lets you set your own photo as the background of just that note or
+of the whole theme, with a darkness slider for readability and a remove
+option. The photo is resized/compressed on-device (max 1600px) and stored
+only in this browser's IndexedDB — it never leaves the device, is excluded
+from JSON export, and is not sent to the sync API (a synced note simply
+falls back to its theme background on other devices).
 
 ## Tech stack
 
-React 18 + Vite 5. No image assets — all artwork is inline SVG/CSS in code.
+React 18 + Vite 5. Mascots and scenes are original inline SVG/CSS in code;
+theme photo backgrounds load from the Pexels CDN (see CREDITS.md).
 Fonts load from Google Fonts with system-font fallbacks, so the app still
 works offline. Note logic lives in framework-free modules (`src/store.js`,
 `src/markdown.js`) so it can be unit-tested directly.

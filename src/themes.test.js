@@ -70,15 +70,17 @@ test('resolveNoteTheme: note theme wins, null/unknown follows global', () => {
   assert.equal(themeById('bogus', 'also-bogus').id, 'sakura');
 });
 
-test('devotional photo backgrounds keep text contrast via overlay', () => {
+test('photo backgrounds keep text contrast via overlay', () => {
   const photo = THEMES.filter((x) => x.vars['--bg-image']);
+  // 16 of 17 themes carry a verified free-licence photo; yin-yang-dragon
+  // keeps its original drawn scene (no verified free dragon photo found).
   assert.deepEqual(photo.map((x) => x.id),
-    ['deepak-light', 'lotus-dawn', 'temple-morning', 'peacock-feather', 'ganga-sunrise']);
+    THEMES.map((x) => x.id).filter((id) => id !== 'yin-yang-dragon'));
   for (const th of photo) {
     const m = th.vars['--bg-overlay'].match(/rgba\((\d+),(\d+),(\d+),([\d.]+)\)/);
     assert.ok(m, th.id + ' overlay');
     const [r, g, b, a] = [ +m[1], +m[2], +m[3], +m[4] ];
-    assert.ok(a >= 0.8, th.id + ' overlay alpha');
+    assert.ok(a >= 0.7, th.id + ' overlay alpha');
     // Worst cases: photo pixel pure black or pure white under the overlay.
     for (const px of [0, 255]) {
       const blend = [r, g, b].map((c) => Math.round(c * a + px * (1 - a)));
@@ -107,11 +109,10 @@ test('celebration character is distinct per family', () => {
   assert.equal(d.size, 6); assert.equal(v.size, 5);
 });
 test('photo themes carry a thumbnail-ready image plus contrast overlay', () => {
-  for (const t of THEMES.filter((x) => themeFamily(x) === 'devotional')) {
+  for (const t of THEMES.filter((x) => x.id !== 'yin-yang-dragon')) {
     assert.match(t.vars['--bg-image'], /^url\('https:\/\/images\.pexels\.com\//, t.id);
     assert.match(t.vars['--bg-overlay'], /^rgba\(/, t.id);
   }
-  for (const t of THEMES.filter((x) => themeFamily(x) !== 'devotional')) {
-    assert.equal(t.vars['--bg-image'], undefined, t.id + ' drawn themes need no photo');
-  }
+  const dragon = THEMES.find((x) => x.id === 'yin-yang-dragon');
+  assert.equal(dragon.vars['--bg-image'], undefined, 'yin-yang-dragon uses its drawn scene');
 });
