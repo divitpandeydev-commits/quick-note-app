@@ -294,3 +294,162 @@ main:focus{outline:none}
 .toast-action{flex:none}
 .empty-starters-label{color:var(--muted);font-weight:800;margin:16px 0 8px}
 .empty-starters{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+/* ===== Designer+Animator increment: 390px layout, mascot idle variety,
+   family transformation flashes, view/editor motion, picker photo tiles =====
+   Motion personality held: playful overshoot for bright, sharper for dark,
+   gentler for devotional. Transform/opacity only; ambient cap stays 18. */
+
+/* --- Quick capture redesign: input never squished. Desktop one row;
+   phone: input full row, Capture + theme share the second row. --- */
+.quick-capture{flex-wrap:wrap;max-width:640px}
+.quick-capture input{flex:1 1 240px}
+.quick-capture-btn{flex:none}
+.quick-theme-btn{flex:none;max-width:100%}
+.quick-theme-name{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:640px){
+  .quick-capture input{flex:1 1 100%;min-height:50px;font-size:1rem}
+  .quick-capture-btn{flex:1 1 0;min-height:46px}
+  .quick-theme-btn{flex:1.4 1 0;min-width:0;min-height:46px;justify-content:center}
+  .hero{padding:16px 14px;gap:12px}
+  .hero-text{min-width:min(260px,100%)}
+  .toolbar{gap:10px;padding:12px}
+  .views button{padding:8px 10px}
+  .search{min-width:min(210px,100%);flex:1 1 100%}
+  .search input{min-width:0}
+  .sort{margin-left:auto}
+  .sort select{max-width:62vw}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(min(272px,100%),1fr))}
+  .card footer{flex-wrap:wrap}
+  .card-actions{margin-left:auto}
+  .modal{padding:16px 14px}
+  .modal-head .mascot{width:44px;height:44px}
+  .editor-tools{gap:8px}
+  .modal-actions .btn{flex:1 1 auto;min-height:44px}
+  .pin-toggle{flex:1 1 100%}
+  .toast{left:12px;right:12px;max-width:none}
+  .theme-chip{width:60px}
+  .note-theme-picker{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+  .note-theme-picker.compact{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+  .app-footer{font-size:.82rem}
+  .quick-theme-panel{max-width:100%}
+}
+
+/* --- Picker tiles: photo-background themes show a real photo thumbnail;
+   the mascot overlaps it, name/dots stay on the contrast-checked overlay. --- */
+.note-theme-thumb{display:block;width:100%;height:32px;border-radius:9px;
+  background-size:cover;background-position:center;
+  border:1.5px solid rgba(128,128,128,.45);box-shadow:inset 0 -14px 18px -10px rgba(0,0,0,.45)}
+.note-theme-option.has-photo .mascot{margin-top:-16px;filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+
+/* --- Mascot readability at chip size (44px and below): thin 2u outlines
+   render under 1px, so boost them; drop micro-sparkles that turn to noise. --- */
+.mascot{flex:none}
+.mascot[width="44"] [stroke-width="2"],.mascot[width="44"] [stroke-width="2.5"],
+.mascot[width="44"] [stroke-width="2.6"],.mascot[width="40"] [stroke-width="2"],
+.mascot[width="40"] [stroke-width="2.5"],.mascot[width="40"] [stroke-width="2.6"],
+.mascot[width="34"] [stroke-width="2"],.mascot[width="34"] [stroke-width="2.5"],
+.mascot[width="34"] [stroke-width="2.6"],.mascot[width="26"] [stroke-width="2"],
+.mascot[width="26"] [stroke-width="2.5"],.mascot[width="26"] [stroke-width="2.6"]{stroke-width:3.4}
+.mascot[width="44"] .mascot-sparkles,.mascot[width="40"] .mascot-sparkles,
+.mascot[width="34"] .mascot-sparkles,.mascot[width="26"] .mascot-sparkles{display:none}
+
+/* --- Idle variety per character (hero + empty state only; success/error
+   poses still win). One verb each, layered over the wrapper breathe. --- */
+.hero-mascot .mascot:not(.mascot-success):not(.mascot-error) .mascot-pose,
+.empty .mascot:not(.mascot-success):not(.mascot-error):not(.mascot-empty) .mascot-pose{animation:idleBreathe 3.8s ease-in-out infinite}
+@keyframes idleBreathe{0%,100%{transform:translateY(0) scale(.998)}50%{transform:translateY(-4px) scale(1.012)}}
+.hero-mascot .mascot[data-mascot="deep"]:not(.mascot-success):not(.mascot-error) .mascot-pose,
+.empty .mascot[data-mascot="deep"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:flameFlicker 1.7s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes flameFlicker{0%,100%{transform:scale(1,1) skewX(0)}30%{transform:scale(.985,1.045) skewX(-1.6deg)}55%{transform:scale(1.01,.975) skewX(1.2deg)}78%{transform:scale(.995,1.03) skewX(-.8deg)}}
+.hero-mascot .mascot[data-mascot="ren"]:not(.mascot-success):not(.mascot-error) .mascot-pose,
+.hero-mascot .mascot[data-mascot="kamal"]:not(.mascot-success):not(.mascot-error) .mascot-pose,
+.hero-mascot .mascot[data-mascot="akari"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:leafSway 4.4s ease-in-out infinite;transform-origin:50% 94%}
+@keyframes leafSway{0%,100%{transform:rotate(-2.4deg) translateY(0)}50%{transform:rotate(2.4deg) translateY(-3px)}}
+.hero-mascot .mascot[data-mascot="kage"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:ninjaDash 3s ease-in-out infinite}
+@keyframes ninjaDash{0%,55%,100%{transform:translateX(0)}65%{transform:translateX(-5px) rotate(-2deg)}78%{transform:translateX(5px) rotate(2deg)}88%{transform:translateX(0)}}
+.hero-mascot .mascot[data-mascot="mimi"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:magicTwirl 3.2s ease-in-out infinite}
+@keyframes magicTwirl{0%,100%{transform:rotate(-3deg) translateY(0) scale(1)}50%{transform:rotate(3deg) translateY(-7px) scale(1.02)}}
+.hero-mascot .mascot[data-mascot="rex"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:mechaStep 2.4s steps(2,end) infinite}
+@keyframes mechaStep{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.hero-mascot .mascot[data-mascot="nova"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:spaceFloat 4.8s ease-in-out infinite}
+@keyframes spaceFloat{0%,100%{transform:translateY(2px) rotate(-1.6deg)}50%{transform:translateY(-8px) rotate(1.6deg)}}
+.hero-mascot .mascot[data-mascot="ghanti"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:bellSwing 3.6s ease-in-out infinite;transform-origin:50% 4%}
+@keyframes bellSwing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.hero-mascot .mascot[data-mascot="moru"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:crestBob 2.7s ease-in-out infinite}
+@keyframes crestBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-5px) rotate(2deg)}}
+.hero-mascot .mascot[data-mascot="kalash"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:sunriseRise 4.6s ease-in-out infinite}
+@keyframes sunriseRise{0%,100%{transform:translateY(3px) scale(.995)}50%{transform:translateY(-5px) scale(1.015)}}
+.hero-mascot .mascot[data-mascot="kuro"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:sovereignHover 4.2s ease-in-out infinite}
+@keyframes sovereignHover{0%,100%{transform:translateY(1px)}50%{transform:translateY(-6px)}}
+.hero-mascot .mascot[data-mascot="vex"]:not(.mascot-success):not(.mascot-error) .mascot-pose{animation:impHover 2.9s ease-in-out infinite}
+@keyframes impHover{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-7px) rotate(1.4deg)}}
+/* part-level idle: wolf/cat ear twitch, dragon orb orbit, wing flap,
+   lantern sway, lightning sigil pulse */
+.mascot-ear{transform-box:fill-box;transform-origin:50% 92%}
+.hero-mascot .mascot[data-mascot="yoru"] .mascot-ear-r,
+.hero-mascot .mascot[data-mascot="hana"] .mascot-ear-l{animation:earTwitch 5.2s ease-in-out infinite}
+.hero-mascot .mascot[data-mascot="yoru"] .mascot-ear-l{animation:earTwitch 6.4s ease-in-out 1.8s infinite}
+@keyframes earTwitch{0%,86%,100%{transform:rotate(0)}90%{transform:rotate(-9deg)}94%{transform:rotate(5deg)}97%{transform:rotate(0)}}
+.mascot-orb{transform-box:fill-box;transform-origin:center}
+.hero-mascot .mascot[data-mascot="ryu"] .mascot-orb,
+.empty .mascot[data-mascot="ryu"] .mascot-orb{animation:orbOrbit 7s ease-in-out infinite alternate}
+@keyframes orbOrbit{from{transform:rotate(-38deg)}to{transform:rotate(38deg)}}
+.mascot-wings{transform-box:fill-box;transform-origin:center}
+.hero-mascot .mascot[data-mascot="vex"] .mascot-wings{animation:wingFlap 1.15s ease-in-out infinite alternate}
+@keyframes wingFlap{from{transform:scale(1,.94)}to{transform:scale(1.05,1.06)}}
+.mascot-lantern{transform-box:fill-box;transform-origin:50% 0}
+.hero-mascot .mascot[data-mascot="silas"] .mascot-lantern{animation:lanternSway 3.4s ease-in-out infinite}
+@keyframes lanternSway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+.hero-mascot .mascot[data-mascot="kuro"] .mascot-sigil{animation:sigilPulse 1.9s ease-in-out infinite}
+@keyframes sigilPulse{0%,100%{opacity:.75}50%{opacity:1;filter:drop-shadow(0 0 5px #38bdf8)}}
+/* family tempo on the wrapper breathe: dark slower, devotional slowest */
+.app[data-theme="devil-pact"] .hero-mascot,.app[data-theme="twin-shadow"] .hero-mascot,
+.app[data-theme="yin-yang-dragon"] .hero-mascot,.app[data-theme="gothic-hunter"] .hero-mascot,
+.app[data-theme="monarch-domain"] .hero-mascot,.app[data-theme="crimson-samurai"] .hero-mascot{animation-duration:4.6s}
+.app[data-theme="deepak-light"] .hero-mascot,.app[data-theme="lotus-dawn"] .hero-mascot,
+.app[data-theme="temple-morning"] .hero-mascot,.app[data-theme="peacock-feather"] .hero-mascot,
+.app[data-theme="ganga-sunrise"] .hero-mascot{animation-duration:5.4s}
+
+/* --- Theme-switch transformation flash per family --- */
+.flash-dark{background:linear-gradient(115deg,transparent 30%,color-mix(in srgb,var(--accent) 34%,transparent) 50%,transparent 70%),radial-gradient(circle,color-mix(in srgb,var(--accent) 30%,transparent),transparent 66%)}
+.flash-dark .mascot{animation:darkAwaken .68s cubic-bezier(.2,1.55,.35,1)}
+.flash-dark p{letter-spacing:.34em}
+@keyframes darkAwaken{from{transform:scale(.55) rotate(-10deg);opacity:0}55%{transform:scale(1.18) rotate(3deg);opacity:1}to{transform:scale(1.1) rotate(0)}}
+.flash-devotional{background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--accent2) 46%,transparent),transparent 68%)}
+.flash-devotional .mascot{animation:blessingRise .72s cubic-bezier(.23,1,.32,1)}
+.flash-devotional p{font-family:Georgia,"Times New Roman",serif;letter-spacing:.2em}
+@keyframes blessingRise{from{transform:translateY(30px) scale(.88);opacity:0}to{transform:translateY(0) scale(1.08);opacity:1}}
+/* celebration glow tinted per variant family */
+.burst-ember .burst-svg,.burst-lightning .burst-svg{filter:drop-shadow(0 0 34px rgba(56,189,248,.55))}
+.burst-flame .burst-svg,.burst-marigold .burst-svg,.burst-rays .burst-svg{filter:drop-shadow(0 0 34px rgba(245,158,11,.6))}
+.burst-shade .burst-svg,.burst-orbit .burst-svg{filter:drop-shadow(0 0 30px rgba(226,232,240,.5))}
+
+/* --- View transitions + editor exit (entrance already overshoots;
+   exit mirrors it, faster, per choreography rules) --- */
+.view-enter{animation:viewIn 200ms var(--ease-playful,.23,1,.32,1)}
+@keyframes viewIn{from{opacity:0}}
+.modal-closing{animation:modalOut 170ms ease-in forwards}
+@keyframes modalOut{to{opacity:0;transform:translateY(26px) scale(.94) rotate(.6deg)}}
+.backdrop-closing{animation:fadeOut 170ms ease-in forwards}
+@keyframes fadeOut{to{opacity:0}}
+
+/* --- Button/chip micro-interactions: press 0.94-0.97, pop on select --- */
+.chip:active,.theme-chip:active,.note-theme-option:active,.swatch:active,
+.card-actions button:active{transform:scale(.94)}
+.views button:active{transform:scale(.96)}
+.chip.active{animation:chipPop 220ms var(--ease-overshoot)}
+@keyframes chipPop{0%{transform:scale(.92)}60%{transform:scale(1.07)}100%{transform:scale(1)}}
+.related-item:active{transform:scale(.99)}
+.quick-capture input,.search,.tags-input input{transition:box-shadow var(--motion-quick)}
+.quick-capture input:focus-visible{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 30%,transparent)}
+
+@media (prefers-reduced-motion:reduce){
+  .hero-mascot .mascot .mascot-pose,.empty .mascot .mascot-pose,
+  .mascot-ear,.mascot-orb,.mascot-wings,.mascot-lantern,.mascot-sigil{animation:none!important}
+  .view-enter,.chip.active{animation:none}
+  .flash-dark .mascot,.flash-devotional .mascot{animation:none}
+}
+.motion-paused .hero-mascot .mascot .mascot-pose,.motion-paused .empty .mascot .mascot-pose,
+.motion-paused .mascot-ear,.motion-paused .mascot-orb,.motion-paused .mascot-wings,
+.motion-paused .mascot-lantern,.motion-paused .mascot-sigil{animation:none}

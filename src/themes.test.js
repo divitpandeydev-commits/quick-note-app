@@ -88,3 +88,30 @@ test('devotional photo backgrounds keep text contrast via overlay', () => {
     }
   }
 });
+
+import { themeFamily, FAMILY_FLASH } from './themes.js';
+test('families: 6 bright, 6 dark, 5 devotional, each with its own flash word', () => {
+  const by = { bright: [], dark: [], devotional: [] };
+  for (const t of THEMES) by[themeFamily(t)].push(t.id);
+  assert.equal(by.bright.length, 6); assert.equal(by.dark.length, 6); assert.equal(by.devotional.length, 5);
+  assert.deepEqual(Object.keys(FAMILY_FLASH).sort(), ['bright', 'dark', 'devotional']);
+  assert.equal(new Set(Object.values(FAMILY_FLASH)).size, 3);
+  assert.equal(themeFamily(null), 'bright'); assert.equal(themeFamily({}), 'bright');
+});
+test('celebration character is distinct per family', () => {
+  const fam = (f) => new Set(THEMES.filter((t) => themeFamily(t) === f).map((t) => t.celebration || 'burst'));
+  const [b, d, v] = [fam('bright'), fam('dark'), fam('devotional')];
+  assert.deepEqual([...b], ['burst']); // bright = starburst pop
+  for (const x of d) assert.ok(!b.has(x) && !v.has(x), `dark celebration ${x} must be its own`);
+  for (const x of v) assert.ok(!b.has(x) && !d.has(x), `devotional celebration ${x} must be its own`);
+  assert.equal(d.size, 6); assert.equal(v.size, 5);
+});
+test('photo themes carry a thumbnail-ready image plus contrast overlay', () => {
+  for (const t of THEMES.filter((x) => themeFamily(x) === 'devotional')) {
+    assert.match(t.vars['--bg-image'], /^url\('https:\/\/images\.pexels\.com\//, t.id);
+    assert.match(t.vars['--bg-overlay'], /^rgba\(/, t.id);
+  }
+  for (const t of THEMES.filter((x) => themeFamily(x) !== 'devotional')) {
+    assert.equal(t.vars['--bg-image'], undefined, t.id + ' drawn themes need no photo');
+  }
+});
