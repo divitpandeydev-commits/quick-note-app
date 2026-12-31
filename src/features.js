@@ -319,7 +319,7 @@ export function groupJournal(notes) {
 
 // ------------------------------------------------------------------- exports
 
-const noteTitle = (note) => String(note?.title || '').trim() || 'Untitled';
+const noteTitle = (note) => (isLockedNote(note) ? 'Locked note' : String(note?.title || '').trim() || 'Untitled');
 const channelName = (note) => normalizeChannel(note?.channel)?.name || '';
 const isoOrEmpty = (value) => {
   const t = toTime(value);
@@ -332,11 +332,11 @@ export function exportText(notes, opts = {}) {
   const list = Array.isArray(notes) ? notes.filter((n) => n && typeof n === 'object') : [];
   return list
     .map((note) => {
-      const lines = [`${isLockedNote(note) ? 'Locked · ' : ''}${noteTitle(note)}`];
+      const lines = [noteTitle(note)];
       const meta = [];
       if (note.category) meta.push(`Category: ${note.category}`);
       if (channelName(note)) meta.push(`Channel: ${channelName(note)}`);
-      if (Array.isArray(note.tags) && note.tags.length) meta.push(`Tags: ${note.tags.join(', ')}`);
+      if (!isLockedNote(note) && Array.isArray(note.tags) && note.tags.length) meta.push(`Tags: ${note.tags.join(', ')}`);
       if (isoOrEmpty(note.createdAt)) meta.push(`Created: ${isoOrEmpty(note.createdAt)}`);
       if (isoOrEmpty(note.reminderAt)) meta.push(`Reminder: ${isoOrEmpty(note.reminderAt)}`);
       if (meta.length) lines.push(meta.join(' · '));
@@ -367,7 +367,7 @@ export function exportCSV(notes, opts = {}) {
       exportableBody(note, opts),
       note.category || '',
       channelName(note),
-      Array.isArray(note.tags) ? note.tags.join('; ') : '',
+      isLockedNote(note) ? '' : (Array.isArray(note.tags) ? note.tags.join('; ') : ''),
       isoOrEmpty(note.createdAt),
       isoOrEmpty(note.updatedAt),
       isoOrEmpty(note.reminderAt),

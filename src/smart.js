@@ -43,8 +43,11 @@ function surfaceForms(note) {
     }
   };
   scan(note?.title, 3);
-  for (const tag of noteTags(note)) scan(tag.replace(/-/g, ' '), 2);
-  scan(note?.body, 1);
+  // Locked notes: title only — body/tags must not leak via suggestions.
+  if (!note?.locked) {
+    for (const tag of noteTags(note)) scan(tag.replace(/-/g, ' '), 2);
+    scan(note?.body, 1);
+  }
   return new Map([...best].map(([k, v]) => [k, v.word]));
 }
 
@@ -65,8 +68,10 @@ function termCounts(note, { includeTags = true } = {}) {
     for (const t of tokens) counts.set(t, (counts.get(t) || 0) + weight);
   };
   add(tokenize(note?.title), 3);
-  if (includeTags) for (const tag of noteTags(note)) add(tokenize(tag.replace(/-/g, ' ')), 2);
-  add(tokenize(note?.body), 1);
+  if (!note?.locked) {
+    if (includeTags) for (const tag of noteTags(note)) add(tokenize(tag.replace(/-/g, ' ')), 2);
+    add(tokenize(note?.body), 1);
+  }
   return counts;
 }
 
@@ -125,11 +130,11 @@ export function suggestTags(note, allNotes = [], { limit = 6 } = {}) {
   // 1) Existing tags: from similar notes, and tags whose words appear here.
   const ownVec = tfidfVector(ownCounts, idf);
   const tagUseCount = new Map();
-  for (const n of others) for (const t of noteTags(n)) tagUseCount.set(t, (tagUseCount.get(t) || 0) + 1);
+  for (const n of others) for (const t of (n.locked ? [] : noteTags(n))) tagUseCount.set(t, (tagUseCount.get(t) || 0) + 1);
   others.forEach((other, i) => {
     const sim = cosine(ownVec, tfidfVector(otherCounts[i], idf));
     if (sim < 0.05) return;
-    for (const tag of noteTags(other)) bump(tag, sim * 2.4, 'used on similar notes');
+    for (const tag of (other.locked ? [] : noteTags(other))) bump(tag, sim * 2.4, 'used on similar notes');
   });
   for (const [tag, uses] of tagUseCount) {
     const parts = tokenize(tag.replace(/-/g, ' '));
@@ -185,7 +190,7 @@ export function relatedNotes(note, allNotes = [], limit = 5) {
       .sort((a, b) => ownVec.get(b) * vec.get(b) - ownVec.get(a) * vec.get(a) || a.localeCompare(b))
       .slice(0, 5)
       .map((t) => surface.get(t) || t);
-    const sharedTags = noteTags(other).filter((t) => ownTags.has(t)).sort();
+    const sharedTags = (other.locked ? [] : noteTags(other)).filter((t) => ownTags.has(t)).sort();
     const bits = [];
     if (sharedTags.length) bits.push(`shared tag${sharedTags.length > 1 ? 's' : ''}: ${sharedTags.map((t) => `#${t}`).join(', ')}`);
     if (sharedTerms.length) bits.push(`shared words: ${sharedTerms.join(', ')}`);
@@ -194,7 +199,7 @@ export function relatedNotes(note, allNotes = [], limit = 5) {
       score: round4(score),
       sharedTerms,
       sharedTags,
-      reason: bits.join(' · ') || 'similar wording',
+      reason: 'Similar note',
     });
   });
   return results
@@ -253,6 +258,13 @@ function fieldMatch(term, tokens, rawText) {
 
 const FIELD_WEIGHTS = [['title', 10], ['tags', 9], ['body', 3]];
 
+// Search tokens keep numbers and single letters ("note 7", "plan b") —
+// tokenize() drops them for tag suggestions, but a user searching for
+// them must still find the note.
+function searchTokens(text) {
+  return (String(text || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map(stem);
+}
+
 /**
  * Ranked multi-term search. Every query term must match somewhere
  * (exact, prefix, substring, or a small typo); title and tag matches
@@ -262,20 +274,23 @@ const FIELD_WEIGHTS = [['title', 10], ['tags', 9], ['body', 3]];
  */
 export function smartSearch(notes = [], query = '') {
   const list = notes || [];
-  const terms = (String(query || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map(stem);
+  const terms = (String(query || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).map(stem)
+    .filter((t) => t.length > 1 || /\d/.test(t) || !STOPWORDS.has(t));
   if (!terms.length) return list.map((note) => ({ note, score: 0, matches: [] }));
   const phrase = terms.join(' ');
 
   const results = [];
   list.forEach((note, index) => {
-    const tags = noteTags(note);
+    const tags = note?.locked ? [] : noteTags(note);
     const fields = {
-      title: { tokens: tokenize(note?.title), raw: String(note?.title || '').toLowerCase() },
+      title: { tokens: searchTokens(note?.title), raw: String(note?.title || '').toLowerCase() },
       tags: {
         tokens: [...tags, ...tags.flatMap((t) => tokenize(t.replace(/-/g, ' ')))],
         raw: tags.join(' '),
       },
-      body: { tokens: tokenize(note?.body), raw: String(note?.body || '').toLowerCase() },
+      body: note?.locked
+        ? { tokens: [], raw: '' }
+        : { tokens: searchTokens(note?.body), raw: String(note?.body || '').toLowerCase() },
     };
     let score = 0;
     const matches = [];

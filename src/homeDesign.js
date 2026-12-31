@@ -94,6 +94,12 @@ export function autoColor(note) {
 }
 export function cardTint(note, noteTheme, dark) {
   const text = dark ? CARD_TEXT.dark : CARD_TEXT.light;
+  // An explicit colour pick always wins, even on a themed note — the
+  // theme art banner stays, the card colour follows the user's pick.
+  if (note?.colorSet && NOTE_TINTS[note.color]) {
+    const t = NOTE_TINTS[note.color];
+    return { bar: t.bar, bg: dark ? t.darkBg : t.bg, ...text };
+  }
   if (noteTheme) {
     const accent = noteTheme.vars['--accent'];
     return {
@@ -115,7 +121,7 @@ export function fmtCardDate(ts, now = Date.now()) {
   if (!Number.isFinite(d.getTime())) return '';
   const n = new Date(now);
   const sameDay = d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
-  if (sameDay) return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  if (sameDay) return 'Today ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   const base = d.getDate() + ' ' + MONTHS[d.getMonth()];
   return d.getFullYear() === n.getFullYear() ? base : base + ' ' + d.getFullYear();
 }

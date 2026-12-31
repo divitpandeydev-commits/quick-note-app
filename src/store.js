@@ -93,7 +93,8 @@ export function allTags(notes) {
 export function searchNotes(notes, query) {
   const q = String(query || '').trim().toLowerCase();
   if (!q) return notes;
-  return notes.filter((n) => n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q) || n.tags.some((t) => t.includes(q)));
+  return notes.filter((n) => n.title.toLowerCase().includes(q)
+    || (!n.locked && (n.body.toLowerCase().includes(q) || n.tags.some((t) => t.includes(q)))));
 }
 export const SORTS = ['pinned-updated', 'updated', 'created', 'title', 'words'];
 export function sortNotes(notes, sort = 'pinned-updated') {
@@ -117,7 +118,7 @@ export function exportJSON(notes) {
   // deliberately excluded from export — the flag/overlay go too, so an
   // imported copy simply uses its theme background.
   const clean = notes.map(({ bgCustom, bgOverlay, bgSettings, ...rest }) => (
-    rest.locked ? { ...rest, body: 'Locked note — content hidden in export.', photos: [] } : rest));
+    rest.locked ? { ...rest, title: 'Locked note', tags: [], body: 'Locked note — content hidden in export.', photos: [] } : rest));
   return JSON.stringify({ app: 'quick-note-app', version: 1, exportedAt: new Date().toISOString(), notes: clean }, null, 2);
 }
 // Import caps (gap G7): per-note limits mirror the server (title 200 /
@@ -133,11 +134,14 @@ export function validateImport(text, existingNotes = []) {
     return { ok: false, error: `Import file is too large (max ${Math.round(IMPORT_LIMITS.maxBytes / 1_000_000)} MB). Split it and import in parts.` };
   }
   let data;
-  try { data = JSON.parse(text); } catch { return { ok: false, error: 'That file is not valid JSON.' }; }
+  try { data = JSON.parse(text); } catch { return { ok: false, error: 'That is not a Backup file. Import works with the Backup export.' }; }
   const list = Array.isArray(data) ? data : data?.notes;
-  if (!Array.isArray(list)) return { ok: false, error: 'Expected a JSON array of notes, or an object with a "notes" array.' };
+  if (!Array.isArray(list)) return { ok: false, error: 'That is not a Backup file. Import works with the Backup export.' };
   if (list.length > IMPORT_LIMITS.maxNotes) return { ok: false, error: `Import is too large (max ${IMPORT_LIMITS.maxNotes} notes).` };
   const seen = new Set((existingNotes || []).map(importKey));
+  // Re-importing your own backup: ids match even when a locked note's
+  // body was replaced by the export placeholder, so it is not duplicated.
+  const seenIds = new Set((existingNotes || []).map((n) => n?.id).filter(Boolean));
   const notes = []; let skippedDuplicates = 0;
   for (const item of list) {
     if (!item || typeof item !== 'object' || Array.isArray(item)
@@ -154,16 +158,16 @@ export function validateImport(text, existingNotes = []) {
     }
     const key = importKey(item); // raw createdAt: absent stays '' so in-file dupes still match
     const note = createNote({ ...item, id: undefined, bgCustom: false, bgOverlay: undefined, bgSettings: null });
-    if (seen.has(key)) { skippedDuplicates += 1; continue; }
-    seen.add(key); notes.push(note);
+    if (seen.has(key) || (item.id && seenIds.has(item.id))) { skippedDuplicates += 1; continue; }
+    seen.add(key); if (item.id) seenIds.add(item.id); notes.push(note);
   }
   return { ok: true, notes, skippedDuplicates };
 }
 export function seedNotes(now = Date.now()) {
   return [
-    createNote({ title: "Today's plan", body: '1. 09:00 Morning run\n2. 11:00 Meeting\n3. 15:00 Shopping\n4. 19:00 Check email', category: 'Personal', color: 'sky', colorSet: true, pinned: true }, now - 4000),
-    createNote({ title: 'Shopping list', body: '- [ ] EGGS\n- [ ] BUTTER\n- [ ] MILK\n- [ ] BREAD', category: 'Personal', color: 'lemon', colorSet: true }, now - 3000),
-    createNote({ title: 'Reading plan', body: '1. Wuthering Heights\n2. Animal Farm\n3. Crime and punishment', category: 'Other', color: 'sakura', colorSet: true }, now - 2000),
-    createNote({ title: 'Travel diary', body: 'India, a land where ancient traditions merge with modern wonders.', category: 'Other', color: 'grape', colorSet: true }, now - 1000),
+    createNote({ title: "Today's plan", body: '1. 09:00 Morning run\n2. 11:00 Meeting\n3. 15:00 Shopping\n4. 19:00 Check email', category: 'Personal', color: 'sky', colorSet: true, pinned: true, tags: ['sample'] }, now - 4000),
+    createNote({ title: 'Shopping list', body: '- [ ] EGGS\n- [ ] BUTTER\n- [ ] MILK\n- [ ] BREAD', category: 'Personal', color: 'lemon', colorSet: true, tags: ['sample'] }, now - 86400000 - 3000),
+    createNote({ title: 'Reading plan', body: '1. Wuthering Heights\n2. Animal Farm\n3. Crime and punishment', category: 'Other', color: 'sakura', colorSet: true, tags: ['sample'] }, now - 2*86400000 - 2000),
+    createNote({ title: 'Travel diary', body: 'India, a land where ancient traditions merge with modern wonders.', category: 'Other', color: 'grape', colorSet: true, tags: ['sample'] }, now - 3*86400000 - 1000),
   ];
 }

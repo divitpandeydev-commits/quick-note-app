@@ -41,13 +41,7 @@
 // ('#rrggbb', 'rgb(...)') is applied inline instead.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  groupJournal,
-  parseChecklist,
-  toggleChecklist,
-  calendarMonth,
-  notesOnDate,
-} from './features.js';
+import { groupJournal } from './features.js';
 import { ThemeScene } from './scenes.jsx';
 import { autoColor } from './homeDesign.js';
 
@@ -109,143 +103,6 @@ function colourBarProps(note) {
   const c = String(note?.color || '').trim();
   if (/^(#|rgb|hsl)/i.test(c)) return { className: 'scr-colour-bar', style: { background: c } };
   return { className: `scr-colour-bar color-${autoColor(note)}` };
-}
-
-/* ------------------------------------------- features.js shape adapters
- * features.js is being written in parallel; these adapters accept the
- * plausible return shapes of each export and fall back to local logic, so
- * the screens render correctly whichever exact shape lands.              */
-
-function checklistItems(note) {
-  let raw = null;
-  try { raw = parseChecklist(note?.body || ''); } catch { raw = null; }
-  if (!Array.isArray(raw) || raw.length === 0) {
-    try {
-      const alt = parseChecklist(note);
-      if (Array.isArray(alt) && alt.length) raw = alt;
-    } catch { /* keep first result */ }
-  }
-  if (!Array.isArray(raw)) {
-    // Local fallback: markdown task lines "- [ ] text" / "- [x] text".
-    raw = String(note?.body || '').split('\n')
-      .map((line, lineIndex) => {
-        const m = line.match(/^\s*[-*]\s*\[([ xX])\]\s*(.*)$/);
-        return m ? { text: m[2].trim(), done: m[1].toLowerCase() === 'x', lineIndex } : null;
-      })
-      .filter(Boolean);
-  }
-  return raw.map((item, i) => {
-    if (typeof item === 'string') return { text: item, done: false, index: i };
-    return {
-      text: String(item?.text ?? item?.label ?? item?.title ?? ''),
-      done: Boolean(item?.done ?? item?.checked ?? item?.completed),
-      index: Number.isInteger(item?.index) ? item.index
-        : Number.isInteger(item?.lineIndex) ? item.lineIndex : i,
-    };
-  }).filter((item) => item.text);
-}
-
-/** Best-effort next body after toggling, for parents that want it ready-made. */
-function nextBodyAfterToggle(note, index) {
-  try {
-    const out = toggleChecklist(note?.body || '', index);
-    if (typeof out === 'string') return out;
-    if (out && typeof out.body === 'string') return out.body;
-  } catch { /* try the note form below */ }
-  try {
-    const out = toggleChecklist(note, index);
-    if (typeof out === 'string') return out;
-    if (out && typeof out.body === 'string') return out.body;
-  } catch { /* parent can toggle from (note, index) itself */ }
-  return null;
-}
-
-function normaliseCursor(monthCursor) {
-  if (monthCursor instanceof Date && !Number.isNaN(monthCursor)) {
-    return new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
-  }
-  if (typeof monthCursor === 'number' && Number.isFinite(monthCursor)) {
-    const d = new Date(monthCursor);
-    return new Date(d.getFullYear(), d.getMonth(), 1);
-  }
-  if (typeof monthCursor === 'string') {
-    const m = monthCursor.match(/^(\d{4})-(\d{1,2})/);
-    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, 1);
-  }
-  if (monthCursor && typeof monthCursor === 'object'
-    && Number.isInteger(monthCursor.year) && Number.isInteger(monthCursor.month)) {
-    return new Date(monthCursor.year, monthCursor.month, 1); // month: 0-11
-  }
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1);
-}
-
-function normaliseCell(cell, cursor) {
-  if (!cell) return null;
-  let date = null;
-  if (cell instanceof Date) date = cell;
-  else if (typeof cell === 'number') date = new Date(cell);
-  else if (typeof cell === 'string') date = new Date(`${cell.slice(0, 10)}T00:00:00`);
-  else if (cell.date instanceof Date) date = cell.date;
-  else if (typeof cell.date === 'number') date = new Date(cell.date);
-  else if (typeof cell.date === 'string') date = new Date(`${cell.date.slice(0, 10)}T00:00:00`);
-  else if (typeof cell.dateKey === 'string') date = new Date(`${cell.dateKey.slice(0, 10)}T00:00:00`);
-  else if (typeof cell.key === 'string') date = new Date(`${cell.key.slice(0, 10)}T00:00:00`);
-  else if (Number.isInteger(cell.day)) {
-    date = new Date(cursor.getFullYear(), cursor.getMonth(), cell.day);
-  }
-  if (!date || Number.isNaN(date)) return null;
-  date = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const inMonth = typeof cell === 'object'
-    ? (cell.inMonth ?? cell.currentMonth ?? cell.isCurrentMonth
-      ?? (date.getMonth() === cursor.getMonth()))
-    : date.getMonth() === cursor.getMonth();
-  const count = typeof cell === 'object'
-    ? (cell.count ?? (Array.isArray(cell.notes) ? cell.notes.length : undefined))
-    : undefined;
-  return { date, inMonth: Boolean(inMonth), count };
-}
-
-/**
- * Weeks x 7 cells (Sunday-first, matching features.calendarMonth).
- * calendarMonth(year, month /* 1-12 *\/, notes) returns weeks of
- * {dateKey, day, inMonth, notes}; notes sit on reminderAt || createdAt.
- */
-function monthCells(cursor, notes) {
-  const attempts = [
-    () => calendarMonth(cursor.getFullYear(), cursor.getMonth() + 1, notes),
-  ];
-  for (const attempt of attempts) {
-    try {
-      const out = attempt();
-      const flat = Array.isArray(out) ? out.flat(Infinity)
-        : asArray(out?.weeks).flat(Infinity).length ? asArray(out.weeks).flat(Infinity)
-          : asArray(out?.days).length ? out.days
-            : asArray(out?.cells);
-      const cells = flat.map((c) => normaliseCell(c, cursor)).filter(Boolean);
-      // A real month grid is 28-42 unique consecutive days.
-      if (cells.length >= 28 && cells.length <= 42) return cells;
-    } catch { /* try next signature, then local build */ }
-  }
-  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-  const lead = first.getDay(); // Sunday-first offset
-  const start = new Date(first.getFullYear(), first.getMonth(), 1 - lead);
-  return Array.from({ length: 42 }, (_, i) => {
-    const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-    return { date, inMonth: date.getMonth() === cursor.getMonth(), count: undefined };
-  });
-}
-
-function notesForDate(notes, date) {
-  try {
-    const out = notesOnDate(notes, date);
-    if (Array.isArray(out)) return out;
-  } catch { /* try key form */ }
-  try {
-    const out = notesOnDate(notes, dateKey(date));
-    if (Array.isArray(out)) return out;
-  } catch { /* local fallback */ }
-  return asArray(notes).filter((n) => sameLocalDay(new Date(noteTime(n)), date));
 }
 
 function journalGroups(notes) {
@@ -404,7 +261,6 @@ export function PatternLock({ title = 'Pattern', onComplete, onCancel }) {
               onClick={() => onDotClick(i)}
             >
               <span className="scr-pattern-dot-core" aria-hidden="true" />
-              {order >= 0 && <span className="scr-pattern-dot-order" aria-hidden="true">{order + 1}</span>}
             </button>
           );
         })}
@@ -439,7 +295,7 @@ export function PatternLock({ title = 'Pattern', onComplete, onCancel }) {
 export const PIN_MIN = 4;
 export const PIN_MAX = 8;
 
-export function PinPad({ title = 'PIN', onSubmit, onCancel }) {
+export function PinPad({ title = 'PIN', onSubmit, onCancel, submitLabel = 'Unlock' }) {
   const [pin, setPin] = useState('');
   const press = (key) => {
     if (key === 'back') setPin((p) => p.slice(0, -1));
@@ -492,7 +348,7 @@ export function PinPad({ title = 'PIN', onSubmit, onCancel }) {
           disabled={pin.length < PIN_MIN}
           onClick={() => onSubmit?.(pin)}
         >
-          Unlock
+          {submitLabel}
         </button>
       </div>
     </div>
@@ -540,7 +396,7 @@ export function ChatCapture({ notes = [], onSend, onOpen }) {
             >
               {String(note.title || '').trim() && (
                 <span className="scr-chat-bubble-title">
-                  {note.locked ? 'Locked · ' : ''}{note.title}
+                  {note.locked ? 'Locked note' : note.title}
                 </span>
               )}
               <span className="scr-chat-bubble-body">
@@ -585,12 +441,13 @@ export function ChatCapture({ notes = [], onSend, onOpen }) {
 
 /* ------------------------------------------------------------- JournalView */
 
-export function JournalView({ notes = [], onOpen }) {
+export function JournalView({ notes = [], onOpen, onNew }) {
   const groups = useMemo(() => journalGroups(asArray(notes)), [notes]);
   if (!groups.length) {
     return (
       <section className="scr-journal" aria-label="Journal">
         <p className="scr-empty">No entries yet</p>
+        {onNew && <button type="button" className="scr-btn scr-btn-primary" onClick={onNew}>+ New entry</button>}
       </section>
     );
   }
@@ -612,12 +469,12 @@ export function JournalView({ notes = [], onOpen }) {
                   <span className="scr-journal-time">{fmtTime(noteTime(note))}</span>
                   <span className="scr-journal-main">
                     <span className="scr-journal-title">
-                      {note.locked ? 'Locked · ' : ''}{noteTitle(note)}
+                      {note.locked ? 'Locked note' : noteTitle(note)}
                     </span>
-                    {!note.locked && previewText(note) && (
+                    {!note.locked && previewText(note) && previewText(note) !== noteTitle(note) && (
                       <span className="scr-journal-preview">{previewText(note)}</span>
                     )}
-                    {asArray(note.tags).length > 0 && (
+                    {!note.locked && asArray(note.tags).length > 0 && (
                       <span className="scr-journal-tags">
                         {note.tags.map((t) => `#${t}`).join(' ')}
                       </span>
@@ -760,6 +617,7 @@ export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
               type="button"
               className="scr-export-option"
               aria-label={`Export ${opt.label}`}
+              disabled={counts && counts[opt.countKey] === 0}
               onClick={() => onExport?.(opt.kind)}
             >
               <span className="scr-export-option-main">
@@ -781,7 +639,7 @@ export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
           id="scr-import-file"
           className="scr-import-file sr-only"
           type="file"
-          accept=".json,.txt,.csv,application/json,text/plain,text/csv"
+          accept=".json,application/json"
           aria-label="Choose a file to import"
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -794,19 +652,14 @@ export function ExportScreen({ onExport, onImport, counts, syncPanel }) {
         </label>
       </div>
 
-      {syncPanel != null && (
-        <>
-          <h2 className="scr-export-title">Sync</h2>
-          <div className="scr-export-sync">{syncPanel}</div>
-        </>
-      )}
+      {syncPanel != null && <div className="scr-export-sync">{syncPanel}</div>}
     </section>
   );
 }
 
 /* -------------------------------------------------------- ThemePreviewGrid */
 
-export function ThemePreviewGrid({ themes = [], activeId, onPick }) {
+export function ThemePreviewGrid({ themes = [], activeId, onPick, designerArt = {} }) {
   const list = asArray(themes).filter((t) => t && t.id);
   if (!list.length) return <p className="scr-empty">No themes</p>;
   return (
@@ -833,15 +686,13 @@ export function ThemePreviewGrid({ themes = [], activeId, onPick }) {
           >
             <span className="scr-theme-scene" aria-hidden="true">
               <ThemeScene themeId={theme.id} className="scr-theme-scene-svg" />
+              {designerArt[theme.id] && Object.values(designerArt[theme.id])[0] && (
+                <img className="scr-theme-art" alt="" loading="lazy"
+                  src={Object.values(designerArt[theme.id])[0]}
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+              )}
             </span>
             <span className="scr-theme-name">{theme.name || theme.id}</span>
-            <span className="scr-theme-swatches" aria-hidden="true">
-              {['--accent', '--accent2', '--card'].map((v) => (
-                vars[v] && (
-                  <span key={v} className="scr-theme-swatch" style={{ background: vars[v] }} />
-                )
-              ))}
-            </span>
             {isActive && <span className="scr-theme-active-badge">Current</span>}
           </button>
         );

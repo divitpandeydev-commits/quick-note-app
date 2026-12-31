@@ -274,7 +274,7 @@ test('exportText includes title, meta and body, separated per note', () => {
 test('exportText masks locked bodies unless includeLocked', () => {
   const locked = note({ title: 'Diary', body: 'my secret', locked: true });
   const masked = exportText([locked]);
-  assert.ok(masked.includes('Locked · Diary'));
+  assert.ok(masked.includes('Locked note')); assert.ok(!masked.includes('Diary'));
   assert.ok(masked.includes(LOCKED_PLACEHOLDER));
   assert.ok(!masked.includes('my secret'));
   assert.ok(exportText([locked], { includeLocked: true }).includes('my secret'));

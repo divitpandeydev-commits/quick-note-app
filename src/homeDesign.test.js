@@ -54,7 +54,7 @@ test('dark themes detected from base background', () => {
 
 test('card date and plain preview formatting', () => {
   const now = new Date(2026, 11, 31, 23, 50).getTime();
-  assert.equal(fmtCardDate(new Date(2026, 11, 31, 14, 0).getTime(), now), '14:00');
+  assert.equal(fmtCardDate(new Date(2026, 11, 31, 14, 0).getTime(), now), 'Today 14:00');
   assert.equal(fmtCardDate(new Date(2026, 3, 5, 9, 0).getTime(), now), '5 Apr');
   assert.equal(fmtCardDate(new Date(2025, 2, 10, 9, 0).getTime(), now), '10 Mar 2025');
   assert.equal(fmtCardDate(NaN), '');

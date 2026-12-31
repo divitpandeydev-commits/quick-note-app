@@ -60,8 +60,8 @@ test('relatedNotes ranks the most similar note first with honest reasons', () =>
   assert.ok(out[0].score > 0 && out[0].score <= 1);
   assert.deepEqual(out[0].sharedTags, ['frontend']);
   assert.ok(out[0].sharedTerms.includes('react'));
-  assert.match(out[0].reason, /shared tag/);
-  assert.match(out[0].reason, /shared words/);
+  assert.equal(out[0].reason, 'Similar note');
+  
   // Scores descend.
   for (let i = 1; i < out.length; i += 1) assert.ok(out[i - 1].score >= out[i].score);
 });
@@ -128,4 +128,10 @@ test('smartSearch ranks exact above typo and keeps ties in input order', () => {
   ];
   const out = smartSearch(notes, 'sourdough');
   assert.deepEqual(out.map((r) => r.note.id), ['exact1', 'exact2', 'typo']);
+});
+
+test('smartSearch finds numbers and single letters in titles', () => {
+  const ns = [{ id: 'a', title: 'Soak note 7', body: '', tags: [] }, { id: 'b', title: 'Plan B', body: '', tags: [] }];
+  assert.equal(smartSearch(ns, 'Soak note 7')[0].note.id, 'a');
+  assert.equal(smartSearch(ns, 'plan b')[0].note.id, 'b');
 });

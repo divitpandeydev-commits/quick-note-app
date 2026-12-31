@@ -98,10 +98,10 @@ export function CalendarView({
             onClick={() => moveMonth(-1)}><LineIcon name="prev" /></button>
           <button type="button" className="cal-nav" aria-label="Next month"
             onClick={() => moveMonth(1)}><LineIcon name="next" /></button>
-          <button type="button" className="cal-month-btn" aria-label="Month, go to today"
+          <button type="button" className="cal-month-btn" aria-label="Go to today"
             onClick={goToday}>
             <LineIcon name="calendar" className="cal-month-icon" />
-            <span>Month</span>
+            <span>Today</span>
           </button>
         </div>
       </header>
@@ -203,6 +203,7 @@ export function CalendarView({
                   type="checkbox"
                   className="cal-check"
                   checked={Boolean(note.done)}
+                  disabled={Boolean(note.locked)}
                   aria-label={`${note.done ? 'Not done' : 'Done'}: ${noteLabel(note)}`}
                   onChange={() => onToggleDone?.(note)}
                 />
@@ -251,13 +252,14 @@ export function WidgetsView({
       aria-label="Widgets"
       style={wallpaper ? { backgroundImage: wallpaper } : undefined}
     >
-      {!wallpaper && themeId && (
+      {themeId && (
         <span className="widgets-scene" aria-hidden="true">
           <ThemeScene themeId={themeId} />
         </span>
       )}
       <div className="widgets-shade" aria-hidden="true" />
       <div className="widgets-inner">
+        <h2 className="widgets-title">Widgets</h2>
         <div className="widgets-bar" role="group" aria-label="Widgets">
           <button type="button" aria-label="New note" onClick={() => onNew?.()}>
             <LineIcon name="pencil" />
