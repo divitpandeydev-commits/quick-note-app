@@ -28,6 +28,12 @@ const PALETTES = {
   silas: { hair: '#3a3f45', hairD: '#14181d', skin: '#e8ddcb', outfit: '#232a30', accent: '#f59e0b', eye: '#292524' },
   kuro: { hair: '#111827', hairD: '#030712', skin: '#e6edf9', outfit: '#0b1226', accent: '#38bdf8', eye: '#1e3a8a' },
   akari: { hair: '#1f1418', hairD: '#0c0709', skin: '#ffe4e0', outfit: '#2a121c', accent: '#f43f5e', eye: '#4c0519' },
+  // Devotional collection palettes (symbolic companions, never deities).
+  deep: { hair: '#f59e0b', hairD: '#92400e', skin: '#fff7e6', outfit: '#7c2d12', accent: '#facc15', eye: '#451a03' },
+  kamal: { hair: '#f9a8d4', hairD: '#be185d', skin: '#fff1f2', outfit: '#fdf2f8', accent: '#f97316', eye: '#500724' },
+  ghanti: { hair: '#fbbf24', hairD: '#92400e', skin: '#fffbeb', outfit: '#ffedd5', accent: '#ea580c', eye: '#451a03' },
+  moru: { hair: '#0d9488', hairD: '#042f2e', skin: '#ecfeff', outfit: '#115e59', accent: '#facc15', eye: '#042f2e' },
+  kalash: { hair: '#f97316', hairD: '#9a3412', skin: '#fff7ed', outfit: '#b45309', accent: '#0284c7', eye: '#431407' },
 };
 
 function Face({ p, mood }) {
@@ -125,6 +131,103 @@ function DragonSprite({ p, mood }) {
   </>);
 }
 
+
+// Gentle symbolic face for devotional mascots: soft expressions only.
+function GentleFace({ cx = 60, cy = 62, eye = '#451a03', mood, gap = 13 }) {
+  const eyes = mood === 'success'
+    ? <><path d={`M${cx-gap-7} ${cy} Q${cx-gap} ${cy-8} ${cx-gap+7} ${cy}`} stroke={eye} strokeWidth="3.5" fill="none" strokeLinecap="round" /><path d={`M${cx+gap-7} ${cy} Q${cx+gap} ${cy-8} ${cx+gap+7} ${cy}`} stroke={eye} strokeWidth="3.5" fill="none" strokeLinecap="round" /></>
+    : mood === 'error'
+      ? <><circle cx={cx-gap} cy={cy} r="3.2" fill={eye} /><circle cx={cx+gap} cy={cy} r="3.2" fill={eye} /><path d={`M${cx-gap-6} ${cy-9} Q${cx-gap} ${cy-12} ${cx-gap+6} ${cy-9} M${cx+gap-6} ${cy-9} Q${cx+gap} ${cy-12} ${cx+gap+6} ${cy-9}`} stroke={eye} strokeWidth="2.5" fill="none" strokeLinecap="round" /></>
+      : mood === 'empty'
+        ? <><ellipse cx={cx-gap} cy={cy} rx="3.6" ry="2.6" fill={eye} /><ellipse cx={cx+gap} cy={cy} rx="3.6" ry="2.6" fill={eye} /></>
+        : <g className="mascot-eyes"><ellipse cx={cx-gap} cy={cy} rx="4" ry="6.5" fill={eye} /><ellipse cx={cx+gap} cy={cy} rx="4" ry="6.5" fill={eye} /><circle cx={cx-gap+1.4} cy={cy-2.4} r="1.4" fill="#fff" /><circle cx={cx+gap+1.4} cy={cy-2.4} r="1.4" fill="#fff" /></g>;
+  const mouth = mood === 'success' ? <path d={`M${cx-7} ${cy+9} Q${cx} ${cy+18} ${cx+7} ${cy+9} Q${cx} ${cy+13} ${cx-7} ${cy+9}`} fill="#9d3b54" />
+    : mood === 'error' ? <path d={`M${cx-5} ${cy+13} Q${cx} ${cy+9} ${cx+5} ${cy+13}`} stroke="#9d3b54" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+    : mood === 'empty' ? <path d={`M${cx-4} ${cy+11} H${cx+4}`} stroke="#9d3b54" strokeWidth="2.8" strokeLinecap="round" />
+    : <path d={`M${cx-6} ${cy+9} Q${cx} ${cy+16} ${cx+6} ${cy+9}`} stroke="#9d3b54" strokeWidth="2.8" fill="none" strokeLinecap="round" />;
+  return <>{eyes}{mouth}</>;
+}
+
+// Deep — original diya flame keeper: a small flame sprite above a clay diya.
+function DiyaFlame({ p, mood }) {
+  return (<>
+    <circle cx="60" cy="52" r="34" fill="#f59e0b" opacity=".18" />
+    <path d="M60 8 Q78 34 74 56 Q71 76 60 78 Q49 76 46 56 Q42 34 60 8Z" fill="#f59e0b" stroke="#b45309" strokeWidth="2" />
+    <path d="M60 30 Q70 46 67 60 Q65 70 60 71 Q55 70 53 60 Q50 46 60 30Z" fill="#fde68a" />
+    <GentleFace cx={60} cy={54} eye={p.eye} mood={mood} gap={10} />
+    <path d="M22 88 Q60 104 98 88 Q94 108 60 110 Q26 108 22 88Z" fill="#9a3412" stroke="#7c2d12" strokeWidth="2" />{/* clay diya bowl */}
+    <path d="M22 88 Q60 100 98 88" fill="none" stroke="#facc15" strokeWidth="3" strokeLinecap="round" />
+    <circle cx="38" cy="97" r="2.4" fill="#facc15" /><circle cx="60" cy="100" r="2.4" fill="#facc15" /><circle cx="82" cy="97" r="2.4" fill="#facc15" />
+    {mood === 'success' && <g className="mascot-sparkles" fill="#facc15"><circle cx="24" cy="40" r="3" /><circle cx="98" cy="34" r="2.6" /><circle cx="102" cy="64" r="2" /></g>}
+  </>);
+}
+
+// Kamal — original lotus sprite resting on layered petals.
+function LotusSprite({ p, mood }) {
+  return (<>
+    <path d="M60 96 Q34 96 18 78 Q40 70 54 84Z" fill="#f9a8d4" stroke="#be185d" strokeWidth="2" />
+    <path d="M60 96 Q86 96 102 78 Q80 70 66 84Z" fill="#f9a8d4" stroke="#be185d" strokeWidth="2" />
+    <path d="M60 100 Q40 100 30 84 Q52 80 60 92Z" fill="#fbcfe8" stroke="#be185d" strokeWidth="2" />
+    <path d="M60 100 Q80 100 90 84 Q68 80 60 92Z" fill="#fbcfe8" stroke="#be185d" strokeWidth="2" />
+    <ellipse cx="60" cy="62" rx="27" ry="30" fill="#fff1f2" stroke="#f472b6" strokeWidth="2" />
+    <path d="M60 30 Q70 44 66 56 Q63 64 60 64 Q57 64 54 56 Q50 44 60 30Z" fill="#f472b6" opacity=".85" />{/* centre petal */}
+    <GentleFace cx={60} cy={66} eye={p.eye} mood={mood} gap={11} />
+    <ellipse cx="42" cy="74" rx="6" ry="3.6" fill="#ffb3c7" opacity=".85" /><ellipse cx="78" cy="74" rx="6" ry="3.6" fill="#ffb3c7" opacity=".85" />
+    <path d="M26 108 q10-5 20 0 q10 5 20 0 q10-5 20 0" fill="none" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" opacity=".8" />{/* pond ripple */}
+    {mood === 'success' && <g className="mascot-sparkles" fill="#f97316"><circle cx="24" cy="44" r="3" /><circle cx="98" cy="40" r="2.6" /></g>}
+  </>);
+}
+
+// Ghanti — original temple bell sprite with a shikhara silhouette behind.
+function TempleBell({ p, mood }) {
+  return (<>
+    <path d="M60 6 L74 34 H86 L78 52 H42 L34 34 H46Z" fill="#fed7aa" stroke="#c2410c" strokeWidth="2" opacity=".9" />{/* shikhara silhouette */}
+    <path d="M60 6 v-2" stroke="#c2410c" strokeWidth="3" strokeLinecap="round" /><circle cx="60" cy="4" r="3" fill="#ea580c" />
+    <path d="M60 44 Q84 52 82 84 L88 96 H32 L38 84 Q36 52 60 44Z" fill="#fbbf24" stroke="#92400e" strokeWidth="2" />{/* bell body */}
+    <path d="M38 84 Q60 92 82 84" fill="none" stroke="#92400e" strokeWidth="2.5" />
+    <GentleFace cx={60} cy={68} eye={p.eye} mood={mood} gap={11} />
+    <circle cx="60" cy="102" r="6" fill="#92400e" />{/* clapper */}
+    <g fill="#f97316"><circle cx="26" cy="100" r="5" /><circle cx="40" cy="106" r="5" /><circle cx="80" cy="106" r="5" /><circle cx="94" cy="100" r="5" /></g>{/* marigolds */}
+    <g fill="#facc15"><circle cx="26" cy="100" r="2" /><circle cx="40" cy="106" r="2" /><circle cx="80" cy="106" r="2" /><circle cx="94" cy="100" r="2" /></g>
+    {mood === 'success' && <g className="mascot-sparkles" fill="#ea580c"><circle cx="20" cy="52" r="3" /><circle cx="102" cy="48" r="2.6" /></g>}
+  </>);
+}
+
+// Moru — original peacock chick with a small feather-eye crest.
+function PeacockChick({ p, mood }) {
+  return (<>
+    <path d="M60 34 Q44 10 30 14 Q40 30 50 38Z" fill="#0d9488" stroke="#042f2e" strokeWidth="2" />
+    <path d="M60 32 Q60 6 74 4 Q76 22 68 36Z" fill="#14b8a6" stroke="#042f2e" strokeWidth="2" />
+    <path d="M64 36 Q84 16 94 22 Q86 38 72 42Z" fill="#0d9488" stroke="#042f2e" strokeWidth="2" />
+    <ellipse cx="38" cy="20" rx="6" ry="8" fill="#facc15" /><ellipse cx="38" cy="20" rx="3" ry="4.5" fill="#1d4ed8" />
+    <ellipse cx="72" cy="14" rx="6" ry="8" fill="#facc15" /><ellipse cx="72" cy="14" rx="3" ry="4.5" fill="#1d4ed8" />
+    <ellipse cx="88" cy="28" rx="6" ry="8" fill="#facc15" /><ellipse cx="88" cy="28" rx="3" ry="4.5" fill="#1d4ed8" />
+    <ellipse cx="60" cy="72" rx="32" ry="36" fill="#0f766e" stroke="#042f2e" strokeWidth="2" />
+    <ellipse cx="60" cy="82" rx="19" ry="22" fill="#99f6e4" opacity=".9" />
+    <GentleFace cx={60} cy={64} eye="#ecfeff" mood={mood} gap={11} />
+    <path d="M54 76 Q60 72 66 76 Q63 82 60 82 Q57 82 54 76Z" fill="#f59e0b" />{/* small beak */}
+    <path d="M34 108 h10 M76 108 h10" stroke="#f59e0b" strokeWidth="3.5" strokeLinecap="round" />
+    {mood === 'success' && <g className="mascot-sparkles" fill="#facc15"><circle cx="20" cy="56" r="3" /><circle cx="102" cy="52" r="2.6" /></g>}
+  </>);
+}
+
+// Kalash — original sunrise vessel sprite with coconut, mango leaves, conch motif.
+function KalashSprite({ p, mood }) {
+  return (<>
+    <circle cx="60" cy="30" r="20" fill="#fdba74" opacity=".55" />{/* sunrise */}
+    <path d="M60 34 Q46 14 32 16 Q42 32 54 38Z" fill="#16a34a" stroke="#166534" strokeWidth="2" />{/* mango leaves */}
+    <path d="M60 32 Q60 10 74 8 Q76 26 66 36Z" fill="#22c55e" stroke="#166534" strokeWidth="2" />
+    <path d="M64 36 Q84 20 92 28 Q82 42 70 42Z" fill="#16a34a" stroke="#166534" strokeWidth="2" />
+    <circle cx="60" cy="42" r="11" fill="#92400e" stroke="#78350f" strokeWidth="2" />{/* coconut */}
+    <path d="M38 56 Q60 48 82 56 Q88 88 60 104 Q32 88 38 56Z" fill="#d97706" stroke="#92400e" strokeWidth="2" />{/* vessel */}
+    <path d="M38 62 Q60 70 82 62" fill="none" stroke="#facc15" strokeWidth="3" />
+    <GentleFace cx={60} cy={78} eye={p.eye} mood={mood} gap={11} />
+    <path d="M94 84 q12-4 12 6 q0 10-12 8 q-6-7 0-14Z" fill="#fff7ed" stroke="#0284c7" strokeWidth="2" />{/* conch motif */}
+    <path d="M18 110 q10-5 20 0 q10 5 20 0 q10-5 20 0" fill="none" stroke="#0284c7" strokeWidth="3" strokeLinecap="round" opacity=".85" />{/* river ripple */}
+    {mood === 'success' && <g className="mascot-sparkles" fill="#f97316"><circle cx="20" cy="50" r="3" /><circle cx="102" cy="44" r="2.6" /></g>}
+  </>);
+}
+
 export function Mascot({ id, size = 96, mood = 'idle', className = '', decorative = false }) {
   const p = PALETTES[id] || PALETTES.hana;
   const expression = normalizeExpression(mood);
@@ -133,7 +236,7 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
     <svg className={`mascot mascot-${expression} ${className}`} data-expression={expression} width={size} height={size} viewBox="0 0 120 120" {...a11y}>
       <g className="mascot-pose">
       <ellipse cx="60" cy="112" rx="30" ry="6" fill="#000" opacity=".14" />
-      {id === 'yoru' ? <WolfPup p={p} mood={mood} /> : id === 'ryu' ? <DragonSprite p={p} mood={mood} /> : (<>
+      {id === 'yoru' ? <WolfPup p={p} mood={mood} /> : id === 'ryu' ? <DragonSprite p={p} mood={mood} /> : id === 'deep' ? <DiyaFlame p={p} mood={mood} /> : id === 'kamal' ? <LotusSprite p={p} mood={mood} /> : id === 'ghanti' ? <TempleBell p={p} mood={mood} /> : id === 'moru' ? <PeacockChick p={p} mood={mood} /> : id === 'kalash' ? <KalashSprite p={p} mood={mood} /> : (<>
       {/* body */}
       <path d="M38 112 Q40 88 60 86 Q80 88 82 112 Z" fill={p.outfit} stroke={p.hairD} strokeWidth="2" />
       <path d="M52 90 L60 100 L68 90" fill="none" stroke={p.accent} strokeWidth="3.5" strokeLinecap="round" />
@@ -229,6 +332,11 @@ export function Burst({ color = '#facc15', variant = 'burst' }) {
     if (variant === 'lightning') return <path key={deg} className="burst-dot" d="M100 92 L92 108 h6 L94 122 L110 102 h-7 L108 92Z" fill={fill} style={style} />;
     if (variant === 'maple') return <path key={deg} className="burst-dot" d="M100 90 l3 8 8-2 -6 6 4 7 -9-3 -5 7 0-9 -8-3 9-2Z" fill={i % 2 ? '#fb7185' : color} style={style} />;
     if (variant === 'shade') return <path key={deg} className="burst-dot" d="M100 88 q8 10 0 24 q-8-14 0-24Z" fill={i % 2 ? '#cbd5e1' : color} opacity=".9" style={style} />;
+    if (variant === 'flame') return <path key={deg} className="burst-dot" d="M100 86 q7 11 0 22 q-7-11 0-22Z" fill={i % 2 ? '#fde68a' : color} style={style} />;
+    if (variant === 'petal') return <path key={deg} className="burst-dot" d="M100 88 q9 8 0 20 q-9-12 0-20Z" fill={i % 2 ? '#fbcfe8' : color} style={style} />;
+    if (variant === 'marigold') return <g key={deg} className="burst-dot" style={style}><circle cx="100" cy="100" r="8" fill={i % 2 ? '#f97316' : color} /><circle cx="100" cy="100" r="3.4" fill="#facc15" /></g>;
+    if (variant === 'feather') return <g key={deg} className="burst-dot" style={style}><ellipse cx="100" cy="98" rx="7" ry="11" fill={i % 2 ? '#2dd4bf' : color} /><ellipse cx="100" cy="98" rx="3.2" ry="5.5" fill="#1d4ed8" /></g>;
+    if (variant === 'rays') return <path key={deg} className="burst-dot" d="M100 84 L95 108 H105Z" fill={i % 2 ? '#fdba74' : color} style={style} />;
     if (variant === 'ember') return <path key={deg} className="burst-dot" d="M100 88 q6 9 0 18 q-6-9 0-18Z" fill={i % 2 ? '#fdba74' : color} style={style} />;
     return <circle key={deg} className="burst-dot" cx="100" cy="100" r={i % 2 ? 4 : 6} fill={fill} style={style} />;
   };

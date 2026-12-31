@@ -1,22 +1,37 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEMES, Mascot, Burst } from './mascots.jsx';
-import { themeById, resolveNoteTheme } from './themes.js';
-import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, seedNotes, normalizeTags, NOTE_COLORS } from './store.js';
+import { themeById, resolveNoteTheme, isThemeId } from './themes.js';
+import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, normalizeTags, NOTE_COLORS, IMPORT_LIMITS } from './store.js';
+import { loadNotesFrom, saveNotesTo, safeGet, safeSet } from './storage.js';
 import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
 import { expressionForState } from './expression.js';
 
 const LS_NOTES = 'quick-note-app:notes:v1';
 const LS_THEME = 'quick-note-app:theme:v1';
+const LS_PARTICLES = 'quick-note-app:particles:v1';
 const VIEWS = [['notes', '📓 Notes'], ['pinned', '📌 Pinned'], ['archive', '🗄 Archive'], ['trash', '🗑 Trash']];
 const SORT_LABELS = { 'pinned-updated': 'Pinned, then newest', updated: 'Recently edited', created: 'Newest first', title: 'Title A–Z', words: 'Longest first' };
 
+// Corrupted storage is quarantined before seeding (src/storage.js, G2/G3);
+// the recovery result is kept so the UI can tell the user what happened.
+let initialLoad = null;
 function loadNotes() {
-  try {
-    const raw = localStorage.getItem(LS_NOTES);
-    if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed.map((n) => createNote(n)); }
-  } catch { /* corrupted storage falls through to seed */ }
-  return seedNotes();
+  if (!initialLoad) initialLoad = loadNotesFrom(localStorage, LS_NOTES);
+  return initialLoad.notes;
+}
+// WAI-ARIA radio-group keyboard pattern: arrows move focus AND selection,
+// Home/End jump; only the checked radio is in the Tab order (roving).
+function radioKeyNav(e, values, current, onPick) {
+  const keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+  if (!keys.includes(e.key)) return;
+  e.preventDefault();
+  const i = Math.max(0, values.indexOf(current));
+  const next = e.key === 'Home' ? 0 : e.key === 'End' ? values.length - 1
+    : (i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + values.length) % values.length;
+  onPick(values[next]);
+  e.currentTarget.closest('[role="radiogroup"]')
+    ?.querySelectorAll('[role="radio"]')[next]?.focus();
 }
 const fmtDate = (ts) => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -29,13 +44,15 @@ function Particles({ type, scoped = false }) {
   </div>;
 }
 
-// Grid of all 12 themes (mascot + name + palette preview) plus a
+// Grid of all 17 themes (mascot + name + palette preview) plus a
 // "follow app theme" choice (value null). Native buttons: Tab + Enter/Space
 // work, and the current choice is announced via aria-checked.
 function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false }) {
+  const values = [null, ...THEMES.map((t) => t.id)];
   return (
-    <div className={`note-theme-picker${compact ? ' compact' : ''}`} role="radiogroup" aria-label={label}>
-      <button type="button" role="radio" aria-checked={value === null}
+    <div className={`note-theme-picker${compact ? ' compact' : ''}`} role="radiogroup" aria-label={label}
+      onKeyDown={(e) => radioKeyNav(e, values, value, onPick)}>
+      <button type="button" role="radio" aria-checked={value === null} tabIndex={value === null ? 0 : -1}
         className={`note-theme-option follow${value === null ? ' active' : ''}`}
         onClick={() => onPick(null)} title="Use the app theme and follow it when it changes">
         <span className="note-theme-follow-icon" aria-hidden="true">✦</span>
@@ -43,7 +60,7 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
         <span className="note-theme-who">follows global</span>
       </button>
       {THEMES.map((t) => (
-        <button key={t.id} type="button" role="radio" aria-checked={value === t.id}
+        <button key={t.id} type="button" role="radio" aria-checked={value === t.id} tabIndex={value === t.id ? 0 : -1}
           className={`note-theme-option${value === t.id ? ' active' : ''}`}
           style={{ ...t.vars, background: `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
           onClick={() => onPick(t.id)} title={`${t.name} — ${t.who}. ${t.desc}`}
@@ -61,7 +78,16 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
 
 export default function App() {
   const [notes, setNotes] = useState(loadNotes);
-  const [themeId, setThemeId] = useState(() => localStorage.getItem(LS_THEME) || 'sakura');
+  const [themeId, setThemeId] = useState(() => {
+    const saved = safeGet(localStorage, LS_THEME).value;
+    return isThemeId(saved) ? saved : 'sakura';
+  });
+  // Ambient-motion pause (WCAG 2.2.2): user toggle, persisted; particles
+  // also stop while the tab is hidden. prefers-reduced-motion still wins.
+  const [particlesPaused, setParticlesPaused] = useState(
+    () => safeGet(localStorage, LS_PARTICLES).value === 'paused');
+  const [tabHidden, setTabHidden] = useState(false);
+  const [recovery] = useState(() => initialLoad);
   const [view, setView] = useState('notes');
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
@@ -80,8 +106,35 @@ export default function App() {
   const quickRef = useRef(null); const bodyRef = useRef(null); const openerRef = useRef(null);
 
   const theme = THEMES.find((t) => t.id === themeId) || THEMES[0];
-  useEffect(() => { localStorage.setItem(LS_NOTES, JSON.stringify(notes)); }, [notes]);
-  useEffect(() => { localStorage.setItem(LS_THEME, themeId); }, [themeId]);
+  const ambientOn = !particlesPaused && !tabHidden;
+  const saveFailedRef = useRef(false);
+  useEffect(() => {
+    const res = saveNotesTo(localStorage, LS_NOTES, notes);
+    if (!res.ok && !saveFailedRef.current) {
+      saveFailedRef.current = true;
+      showToast('Browser storage is full or unavailable — notes are kept in this tab only. Export JSON to keep a copy.', 'error');
+    } else if (res.ok) saveFailedRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notes]);
+  useEffect(() => { safeSet(localStorage, LS_THEME, themeId); }, [themeId]);
+  useEffect(() => { safeSet(localStorage, LS_PARTICLES, particlesPaused ? 'paused' : 'on'); }, [particlesPaused]);
+  useEffect(() => {
+    const onVis = () => setTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+  // One honest message if saved data was damaged (never silent data loss).
+  useEffect(() => {
+    if (!recovery || recovery.status === 'ok' || recovery.status === 'fresh') return;
+    if (recovery.status === 'recovered') {
+      showToast(`Recovered your notes — ${recovery.dropped} damaged entr${recovery.dropped === 1 ? 'y was' : 'ies were'} set aside${recovery.backupKey ? ' and the original was preserved in browser storage' : ''}.`, 'error');
+    } else {
+      showToast(recovery.backupKey
+        ? 'Saved notes were damaged, so a fresh notebook was started. The original data was preserved in browser storage.'
+        : 'Saved notes were damaged and could not be backed up — download the recovery copy below before closing this tab.', 'error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => { if (window.matchMedia('(pointer: fine)').matches) quickRef.current?.focus(); }, []);
 
   // Search uses on-device smart ranking (title/tags weighted, typo-tolerant);
@@ -101,10 +154,11 @@ export default function App() {
     trash: notes.filter((n) => n.trashed).length,
   }), [notes]);
 
-  function showToast(msg, mood = 'idle') {
-    setToast({ msg, mood, key: Date.now() });
+  function showToast(msg, mood = 'idle', action = null) {
+    setToast({ msg, mood, action, key: Date.now() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3200);
+    // Undo toasts stay longer: long enough to notice, read and act.
+    toastTimer.current = setTimeout(() => setToast(null), action ? 6500 : 3200);
   }
   function powerUp(msg) { setBurst(Date.now()); showToast(msg, 'success'); }
 
@@ -149,7 +203,15 @@ export default function App() {
   }
   function act(note, flag, msg) {
     setNotes((prev) => toggleFlag(prev, note.id, flag));
-    if (flag === 'pinned' && !note.pinned) powerUp(msg); else showToast(msg);
+    if (flag === 'pinned' && !note.pinned) { powerUp(msg); return; }
+    // Reversible-but-disruptive actions get an Undo in the toast instead
+    // of making the user hunt through Trash/Archive (user control &
+    // freedom); permanent delete keeps its explicit confirm.
+    const undoable = (flag === 'trashed' || flag === 'archived') && !note[flag];
+    showToast(msg, 'idle', undoable ? {
+      label: 'Undo',
+      onAction: () => { setNotes((prev) => toggleFlag(prev, note.id, flag)); showToast('Undone — note is back.'); },
+    } : null);
   }
   function exportNotes() {
     const blob = new Blob([exportJSON(notes)], { type: 'application/json' });
@@ -159,12 +221,24 @@ export default function App() {
   }
   async function importNotes(file) {
     if (!file) return;
+    if (file.size > IMPORT_LIMITS.maxBytes) {
+      showToast(`Import failed: that file is over ${Math.round(IMPORT_LIMITS.maxBytes / 1_000_000)} MB. Split it and import in parts.`, 'error');
+      return;
+    }
     setImporting(true);
-    const result = validateImport(await file.text());
+    const result = validateImport(await file.text(), notes);
     setImporting(false);
     if (!result.ok) { showToast(`Import failed: ${result.error} Check the file and try again.`, 'error'); return; }
     setNotes((prev) => [...result.notes, ...prev]);
-    powerUp(`Imported ${result.notes.length} note${result.notes.length === 1 ? '' : 's'}!`);
+    const skipped = result.skippedDuplicates
+      ? ` Skipped ${result.skippedDuplicates} duplicate${result.skippedDuplicates === 1 ? '' : 's'} you already had.` : '';
+    powerUp(`Imported ${result.notes.length} note${result.notes.length === 1 ? '' : 's'}!${skipped}`);
+  }
+  function downloadRecovery() {
+    if (!recovery?.rawBackup) return;
+    const url = URL.createObjectURL(new Blob([recovery.rawBackup], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'quick-notes-recovery.json'; a.click();
+    URL.revokeObjectURL(url);
   }
 
   useEffect(() => {
@@ -193,10 +267,10 @@ export default function App() {
   const editingTheme = editing ? resolveNoteTheme(editing, themeId) : theme;
 
   return (
-    <div className="app" style={theme.vars} data-theme={theme.id}>
+    <div className={`app${particlesPaused ? ' motion-paused' : ''}`} style={theme.vars} data-theme={theme.id}>
       <a className="skip-link" href="#notes-main">Skip to notes</a>
-      <Particles type={theme.particles} />
-      <div className="speedlines" aria-hidden="true" />
+      {ambientOn && <Particles type={theme.particles} />}
+      {ambientOn && <div className="speedlines" aria-hidden="true" />}
       {transforming && <div className="transform-flash" aria-hidden="true"><Mascot id={theme.mascot} size={150} mood="success" decorative /><p>TRANSFORM!</p></div>}
       {burst > 0 && <div className="burst" key={burst} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setBurst(0); }}><Burst color={theme.vars['--accent2']} variant={theme.celebration || 'burst'} /></div>}
 
@@ -229,11 +303,23 @@ export default function App() {
             <button className="btn" onClick={exportNotes}>⬇ Export JSON</button>
             <button className="btn" disabled={importing} aria-busy={importing} onClick={() => fileRef.current?.click()}>{importing ? 'Importing…' : '⬆ Import JSON'}</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden aria-label="Import notes JSON file" onChange={(e) => { importNotes(e.target.files[0]); e.target.value = ''; }} />
+            <button className="btn" type="button" aria-pressed={particlesPaused}
+              onClick={() => setParticlesPaused((v) => !v)}
+              title="Pause or resume the ambient particle background and idle motion">
+              {particlesPaused ? '▶ Resume particles' : '⏸ Pause particles'}
+            </button>
           </div>
+          {recovery?.rawBackup && (
+            <p className="recovery-banner" role="alert">
+              Your previous saved notes were damaged and could not be backed up in this browser.
+              <button className="btn small" type="button" onClick={downloadRecovery}>Download recovery copy</button>
+            </p>
+          )}
         </div>
-        <div className="theme-picker" role="radiogroup" aria-label="Choose a mascot theme">
+        <div className="theme-picker" role="radiogroup" aria-label="Choose a mascot theme"
+          onKeyDown={(e) => radioKeyNav(e, THEMES.map((t) => t.id), themeId, switchTheme)}>
           {THEMES.map((t) => (
-            <button key={t.id} role="radio" aria-checked={t.id === themeId} className={`theme-chip${t.id === themeId ? ' active' : ''}`} onClick={() => switchTheme(t.id)} title={`${t.name} — ${t.who}`}>
+            <button key={t.id} role="radio" aria-checked={t.id === themeId} tabIndex={t.id === themeId ? 0 : -1} className={`theme-chip${t.id === themeId ? ' active' : ''}`} onClick={() => switchTheme(t.id)} title={`${t.name} — ${t.who}`}>
               <Mascot id={t.mascot} size={44} decorative /><span>{t.name}</span>
             </button>
           ))}
@@ -264,7 +350,7 @@ export default function App() {
         </div>
       )}
 
-      <main id="notes-main">
+      <main id="notes-main" tabIndex={-1}>
         {visible.length === 0 ? (
           <section className="empty panel">
             <Mascot id={theme.mascot} size={140} mood="empty" />
@@ -272,7 +358,16 @@ export default function App() {
             <p className="empty-hint">{emptyHint}</p>
             {(query || tag) && <button className="btn primary" onClick={() => { setQuery(''); setTag(''); searchRef.current?.focus(); }}>Clear search &amp; tag</button>}
             {view === 'pinned' && !query && !tag && <button className="btn primary" onClick={() => setView('notes')}>Browse all notes</button>}
-            {view === 'notes' && !query && !tag && <button className="btn primary" onClick={newNote}>Write your first note</button>}
+            {view === 'notes' && !query && !tag && <>
+              <button className="btn primary" onClick={newNote}>Write your first note</button>
+              <p className="empty-starters-label">Or start from a spark — one tap fills quick capture:</p>
+              <div className="empty-starters">
+                {['Today I learned…', 'Idea: ', 'Remember to…'].map((prompt) => (
+                  <button key={prompt} className="chip" type="button"
+                    onClick={() => { setQuick(prompt); quickRef.current?.focus(); }}>{prompt}</button>
+                ))}
+              </div>
+            </>}
           </section>
         ) : (
           <section className="grid">
@@ -318,13 +413,14 @@ export default function App() {
 
       {editing && (
         <div className="modal-backdrop" onClick={closeEditor}>
-          <section className="modal panel modal-themed" role="dialog" aria-modal="true" aria-labelledby="editor-title" onClick={(e) => e.stopPropagation()}
+          <section className="modal panel modal-themed" role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
             style={{ ...editingTheme.vars, background: `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
-            <Particles type={editingTheme.particles} scoped />
+            {ambientOn && <Particles type={editingTheme.particles} scoped />}
+            <h2 id="editor-heading" className="sr-only">Note editor</h2>
             <div className="modal-head">
               <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
-              <input id="editor-title" className="title-input" autoFocus value={editing.title} name="title" autoComplete="off"
+              <input className="title-input" autoFocus value={editing.title} name="title" autoComplete="off"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); bodyRef.current?.focus(); } }} placeholder="Note title…" aria-label="Note title"
                 onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
               <button className="btn ghost" onClick={closeEditor} aria-label="Close editor">✖</button>
@@ -332,9 +428,10 @@ export default function App() {
             <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
             <ThemePicker compact value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="editor-tools">
-              <div className="color-row" role="radiogroup" aria-label="Note colour">
+              <div className="color-row" role="radiogroup" aria-label="Note colour"
+                onKeyDown={(e) => radioKeyNav(e, NOTE_COLORS, editing.color, (c) => setEditing({ ...editing, color: c }))}>
                 {NOTE_COLORS.map((c) => (
-                  <button key={c} role="radio" aria-checked={editing.color === c} aria-label={`${c} colour`}
+                  <button key={c} role="radio" aria-checked={editing.color === c} tabIndex={editing.color === c ? 0 : -1} aria-label={`${c} colour`}
                     className={`swatch color-${c}${editing.color === c ? ' active' : ''}`} onClick={() => setEditing({ ...editing, color: c })} />
                 ))}
               </div>
@@ -389,6 +486,10 @@ export default function App() {
         {toast && (
           <div className={`toast toast-${toast.mood}`} key={toast.key} role={toast.mood === 'error' ? 'alert' : 'status'}>
             <Mascot id={theme.mascot} size={52} mood={toast.mood} decorative /><span>{toast.msg}</span>
+            {toast.action && (
+              <button type="button" className="btn small toast-action"
+                onClick={() => { const a = toast.action; setToast(null); a.onAction(); }}>{toast.action.label}</button>
+            )}
           </div>
         )}
       </div>

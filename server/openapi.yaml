@@ -101,7 +101,7 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '409': { description: Id already exists (details.serverNote), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     get:
-      summary: List notes, or delta-sync when `since` is given
+      summary: List notes, or delta-sync when `since`/`cursor` is given
       parameters:
         - { name: q, in: query, schema: { type: string }, description: Search title/body/tags (alias `search`) }
         - { name: tag, in: query, schema: { type: string } }
@@ -112,7 +112,8 @@ paths:
         - { name: sort, in: query, schema: { type: string, enum: [pinned-updated, updated, created, title, words], default: pinned-updated } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 }, description: 'Delta mode allows up to 1000 (default 500)' }
-        - { name: since, in: query, schema: { type: string }, description: 'Epoch ms or ISO timestamp. Returns notes changed after it (incl. trashed) plus tombstones.' }
+        - { name: since, in: query, schema: { type: string }, description: 'Epoch ms or ISO timestamp (first delta pull). Returns notes changed after it (incl. trashed) plus tombstones, one merged (stamp, kind, id) stream.' }
+        - { name: cursor, in: query, schema: { type: string }, description: 'Opaque meta.nextCursor from the previous delta page. Mutually exclusive with since.' }
       responses:
         '200': { description: '{ data, meta } or delta { data, tombstones, meta }' }
         '400': { $ref: '#/components/responses/Error' }
@@ -194,7 +195,7 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
     Color: { type: string, enum: [sakura, sky, mint, lemon, grape, peach, ink] }
-    Theme: { type: string, nullable: true, enum: [sakura, ninja, magic, mecha, samurai, space, devil-pact, twin-shadow, yin-yang-dragon, gothic-hunter, monarch-domain, crimson-samurai], description: 'Per-note theme id; null follows the client global theme' }
+    Theme: { type: string, nullable: true, enum: [sakura, ninja, magic, mecha, samurai, space, devil-pact, twin-shadow, yin-yang-dragon, gothic-hunter, monarch-domain, crimson-samurai, deepak-light, lotus-dawn, temple-morning, peacock-feather, ganga-sunrise], description: 'Per-note theme id; null follows the client global theme' }
     Note:
       type: object
       properties:

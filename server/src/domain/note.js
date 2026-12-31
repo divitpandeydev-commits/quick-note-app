@@ -6,7 +6,8 @@
 export const NOTE_COLORS = ['sakura', 'sky', 'mint', 'lemon', 'grape', 'peach', 'ink'];
 export const NOTE_THEMES = ['sakura', 'ninja', 'magic', 'mecha', 'samurai', 'space',
   'devil-pact', 'twin-shadow', 'yin-yang-dragon', 'gothic-hunter',
-  'monarch-domain', 'crimson-samurai'];
+  'monarch-domain', 'crimson-samurai',
+  'deepak-light', 'lotus-dawn', 'temple-morning', 'peacock-feather', 'ganga-sunrise'];
 export const NOTE_SORTS = ['pinned-updated', 'updated', 'created', 'title', 'words'];
 export const LIMITS = { title: 200, body: 100_000, tags: 12, tagLength: 32, id: 64 };
 

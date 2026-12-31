@@ -1,7 +1,8 @@
 # Quick Note App ✦ Anime Edition
 
-A fast, joyful notes app with an original anime-inspired look: twelve
-hand-drawn SVG mascots, twelve animated worlds (six bright, six dark),
+A fast, joyful notes app with an original anime-inspired look: seventeen
+hand-drawn SVG mascots, seventeen animated worlds (six bright, six dark,
+five devotional),
 sakura petals, speed lines, aura bursts and transformation-style theme
 switches — wrapped around a complete notes app.
 
@@ -22,8 +23,17 @@ switches — wrapped around a complete notes app.
   `-` lists and `- [ ]` task items (HTML in notes is escaped, never injected)
 - Tags with one-click tag filtering, live search across title/body/tags
 - Note colours (7), word count, sort options (pinned/newest/title/length…)
-- Persistence in `localStorage`; export/import notes as JSON (validated)
-- Empty states and toast notifications with mascot reactions
+- Persistence in `localStorage`; export/import notes as JSON (validated,
+  5 MB / 5,000-note caps, per-note title/body caps mirroring the server,
+  duplicate imports skipped with a report). Damaged saved data is
+  quarantined under a `…:corrupt:<timestamp>` key before anything is
+  overwritten, recoverable notes are kept, and a full/unavailable storage
+  shows an error toast instead of failing silently
+- Empty states (with one-tap starter prompts) and toast notifications with
+  mascot reactions; trashing/archiving offers **Undo** in the toast
+  (delete-forever keeps its explicit confirm)
+- **Pause particles** toggle (persisted) stops the ambient background and
+  idle motion; particles also stop while the tab is hidden
 - Power-up burst animation on save/pin; transformation flash on theme switch
 - Animated particle backgrounds per theme; card entrance/hover animations;
   mascot idle bobbing and blinking
@@ -31,13 +41,13 @@ switches — wrapped around a complete notes app.
   layout; keyboard accessible with visible focus, labelled icon buttons,
   `aria-live` toasts and >=24px touch targets
 - Mascot expression states bound to real state — idle (breathing/blinking),
-  empty, success (save/pin/import celebration) and error — for all twelve mascots
+  empty, success (save/pin/import celebration) and error — for all seventeen mascots
 - Per-theme celebration variants: ember sparks, ink wisps, orbiting twin
   orbs, lantern glow, blue lightning bolts and falling maple leaves
 - Quick capture: type one line in the hero and press Enter to save a note;
   `Ctrl+K` jumps to search from anywhere
 - **Per-note themes:** every new note can pick its own theme — the editor
-  (New note / `Ctrl+N`) shows a picker with all twelve themes (mascot +
+  (New note / `Ctrl+N`) shows a picker with all seventeen themes (mascot +
   palette preview), and quick capture has a theme button beside Capture
   (Enter still captures instantly with the current choice). The note's card
   wears its theme's background and mascot badge, and opening the note
@@ -45,7 +55,7 @@ switches — wrapped around a complete notes app.
   "App theme" makes a note follow the global theme instead; older notes
   without a theme keep following the global theme. The choice persists in
   localStorage, round-trips through JSON export/import, and is stored by
-  the backend API (`theme`, validated against the twelve theme ids)
+  the backend API (`theme`, validated against the seventeen theme ids)
 - Each theme is a full token set (palette, type, radius, motion personality)
   with text contrast checked at 4.5:1 or better
 
@@ -65,6 +75,16 @@ switches — wrapped around a complete notes app.
 | Gothic Hunter | Silas, lantern keeper | Fog, stone & lantern gold |
 | Monarch's Domain | Kuro, hooded shadow sovereign | Void black, blue lightning |
 | Crimson Samurai | Akari, crimson maple ronin | Black armour, falling red maple |
+| Deepak Light | Deep, diya flame keeper | Warm gold, maroon, steady flame |
+| Lotus Dawn | Kamal, lotus sprite | Pink petals, saffron, cream |
+| Temple Morning | Ghanti, temple bell sprite | Sandstone, saffron, morning sky |
+| Peacock Feather | Moru, peacock chick | Deep teal, blue, gold feather-eyes |
+| Ganga Sunrise | Kalash, sunrise vessel sprite | Dawn orange over soft blue water |
+
+The five devotional themes use original sacred motifs drawn in code (diya
+flame, lotus, temple bell and shikhara silhouette, peacock feather, kalash
+and conch). No deity is depicted and no religious artwork or photo is used;
+mascots are respectful symbolic companions.
 
 ## Tech stack
 
@@ -111,3 +131,29 @@ store), and persists to MongoDB when `MONGODB_URI` is set. See
 [`server/README.md`](server/README.md) for how to run it and the sync
 protocol; the OpenAPI spec is at `server/openapi.yaml`. The frontend does not
 call it yet — wiring localStorage sync to the API is the Week 3 step.
+
+## Deployment
+
+See [`DEPLOY-CHECKLIST.md`](DEPLOY-CHECKLIST.md) — Vercel frontend
+(`vercel.json` SPA fallback) and Render API blueprint (`render.yaml`,
+free tier, `/api/health`). Not deployed yet; account/access steps blocked
+on Divit are listed plainly in the checklist. Until sync is wired, notes
+live in the browser's localStorage.
+
+## Screenshots / GIF plan (not yet captured)
+
+No screenshots are included yet — none have been generated, and placeholder
+or fake images will not be added. Capture these from the real running app
+(desktop 1440×900 and mobile 390×844, sample notes only — no personal
+notes) and save under `docs/screenshots/`:
+
+1. `01-notes-grid.png` — notes grid with pinned/tagged notes.
+2. `02-editor-markdown.png` — editor with markdown formatting visible.
+3. `03-search-tags.png` — search + tag filter applied.
+4. `04-themes.png` — theme picker / a second theme applied.
+5. `05-mascot-expressions.png` — mascot expressions (original art).
+6. `06-trash-archive.png` — archive/trash view with restore.
+7. `07-import-export.png` — import/export controls.
+8. `08-mobile-grid.png` + `09-mobile-editor.png` — mobile layouts.
+9. `demo.gif` (≤15s, ≤5 MB) — Ctrl+N quick capture → markdown note → pin →
+   search finds it. Record from the real app only.

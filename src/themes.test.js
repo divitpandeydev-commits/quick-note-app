@@ -17,13 +17,14 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-test('twelve themes: original six untouched ids plus six dark originals', () => {
+test('seventeen themes: original six, six dark, five devotional originals', () => {
   assert.deepEqual(THEMES.map((t) => t.id), [
     'sakura', 'ninja', 'magic', 'mecha', 'samurai', 'space',
     'devil-pact', 'twin-shadow', 'yin-yang-dragon', 'gothic-hunter',
     'monarch-domain', 'crimson-samurai',
+    'deepak-light', 'lotus-dawn', 'temple-morning', 'peacock-feather', 'ganga-sunrise',
   ]);
-  assert.equal(new Set(THEMES.map((t) => t.mascot)).size, 12);
+  assert.equal(new Set(THEMES.map((t) => t.mascot)).size, 17);
 });
 
 test('every theme is a full token set with known particle/celebration types', () => {
@@ -60,8 +61,8 @@ test('no copyrighted character or franchise names in theme data', () => {
 
 import { THEME_IDS, isThemeId, themeById, resolveNoteTheme } from './themes.js';
 test('resolveNoteTheme: note theme wins, null/unknown follows global', () => {
-  assert.equal(THEME_IDS.length, 12);
-  assert.ok(isThemeId('devil-pact')); assert.equal(isThemeId('nope'), false);
+  assert.equal(THEME_IDS.length, 17);
+  assert.ok(isThemeId('devil-pact')); assert.ok(isThemeId('deepak-light')); assert.ok(isThemeId('ganga-sunrise')); assert.equal(isThemeId('nope'), false);
   assert.equal(resolveNoteTheme({ theme: 'devil-pact' }, 'sakura').id, 'devil-pact');
   assert.equal(resolveNoteTheme({ theme: null }, 'ninja').id, 'ninja');
   assert.equal(resolveNoteTheme({}, 'magic').id, 'magic');

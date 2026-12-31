@@ -28,7 +28,8 @@ const noteSchema = new mongoose.Schema({
   color: { type: String, enum: ['sakura', 'sky', 'mint', 'lemon', 'grape', 'peach', 'ink'], default: 'sakura' },
   theme: { type: String, enum: [null, 'sakura', 'ninja', 'magic', 'mecha', 'samurai', 'space',
     'devil-pact', 'twin-shadow', 'yin-yang-dragon', 'gothic-hunter',
-    'monarch-domain', 'crimson-samurai'], default: null },
+    'monarch-domain', 'crimson-samurai',
+    'deepak-light', 'lotus-dawn', 'temple-morning', 'peacock-feather', 'ganga-sunrise'], default: null },
   pinned: { type: Boolean, default: false },
   archived: { type: Boolean, default: false },
   trashed: { type: Boolean, default: false },
@@ -255,15 +256,40 @@ export async function createMongoRepository(uri) {
       ]);
       return { items: items.map(plainNote), total };
     },
-    async listChangedSince(userId, sinceMs, limit) {
+    // Merged (stamp, kind, id) stream, same contract as memory.js.
+    // `after.kind` undefined = legacy `since` (strictly after the stamp).
+    // At an equal stamp notes sort before tombstones, so after a note
+    // cursor the tombstones at that stamp are all still pending, and
+    // after a tombstone cursor the notes at that stamp are all delivered.
+    // Both queries ride the {userId, updatedAt|deletedAt, id} indexes.
+    async listChangedSince(userId, after, limit) {
+      const { stamp, kind, id } = after;
+      const noteFilter = kind === 'n'
+        ? { userId, $or: [{ updatedAt: { $gt: stamp } }, { updatedAt: stamp, id: { $gt: id } }] }
+        : { userId, updatedAt: { $gt: stamp } };
+      const tombFilter = kind === 't'
+        ? { userId, $or: [{ deletedAt: { $gt: stamp } }, { deletedAt: stamp, id: { $gt: id } }] }
+        : kind === 'n'
+          ? { userId, deletedAt: { $gte: stamp } }
+          : { userId, deletedAt: { $gt: stamp } };
       const [notes, tombs] = await Promise.all([
-        Note.find({ userId, updatedAt: { $gt: sinceMs } }).sort({ updatedAt: 1, id: 1 }).limit(limit + 1).lean(),
-        Tombstone.find({ userId, deletedAt: { $gt: sinceMs } }).sort({ deletedAt: 1, id: 1 }).limit(limit + 1).lean(),
+        Note.find(noteFilter).sort({ updatedAt: 1, id: 1 }).limit(limit + 1).lean(),
+        Tombstone.find(tombFilter).sort({ deletedAt: 1, id: 1 }).limit(limit + 1).lean(),
       ]);
+      const kindOrder = { n: 0, t: 1 };
+      const entries = [
+        ...notes.map((n) => ({ stamp: n.updatedAt, kind: 'n', id: n.id, note: n })),
+        ...tombs.map((t) => ({ stamp: t.deletedAt, kind: 't', id: t.id, tombstone: t })),
+      ].sort((a, b) => a.stamp - b.stamp || kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id));
+      const page = entries.slice(0, limit);
+      const hasMore = entries.length > limit;
+      const last = page[page.length - 1];
       return {
-        notes: notes.slice(0, limit).map(plainNote),
-        tombstones: tombs.slice(0, limit).map((t) => ({ userId: t.userId, id: t.id, deletedAt: t.deletedAt })),
-        hasMore: notes.length > limit || tombs.length > limit,
+        notes: page.filter((e) => e.kind === 'n').map((e) => plainNote(e.note)),
+        tombstones: page.filter((e) => e.kind === 't')
+          .map((e) => ({ userId: e.tombstone.userId, id: e.tombstone.id, deletedAt: e.tombstone.deletedAt })),
+        hasMore,
+        nextCursor: hasMore && last ? { stamp: last.stamp, kind: last.kind, id: last.id } : null,
       };
     },
     async tagCounts(userId) {
