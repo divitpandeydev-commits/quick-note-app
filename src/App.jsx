@@ -6,7 +6,7 @@ import { loadNotesFrom, saveNotesTo, safeGet, safeSet } from './storage.js';
 import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
 import { ThemeScene } from './scenes.jsx';
-import { photosForTheme, resolvePhoto } from './photoLibrary.js';
+import { photosForTheme, resolvePhoto, loadPhotoThumbs } from './photoLibrary.js';
 import { artForTheme, hasDesignerArt, resolveArtId, loadDesignerArt, SCENE_ART_ID } from './designerArt.js';
 import { CATEGORIES, DEFAULT_CHANNELS, addChannel, parseChecklist, toggleChecklist, hashSecret, isValidPattern, exportText, exportCSV, exportThemesJSON, collectExportImages, dueReminders } from './features.js';
 import { PatternLock, PinPad, CalendarView, ChatCapture, JournalView, ChannelsDrawer, ExportScreen, ThemePreviewGrid } from './screens.jsx';
@@ -53,10 +53,27 @@ function Particles({ type, scoped = false }) {
   </div>;
 }
 
+
+// Image with a designer-artwork fallback: if a remote photo fails to
+// load (offline, CDN hiccup, hotlink block) the theme's drawn scene
+// shows instead — a broken-image icon must never appear.
+function SafeThumb({ src, themeId, className = '' }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className={`safe-thumb ${className}`} aria-hidden="true">
+      <span className="safe-thumb-scene"><ThemeScene themeId={themeId} /></span>
+      {src && !failed && (
+        <img src={src} alt="" loading="eager" referrerPolicy="no-referrer"
+          onError={() => setFailed(true)} />
+      )}
+    </span>
+  );
+}
+
 // Grid of all 17 themes (artwork thumbnail + name + palette preview) plus a
 // "follow app theme" choice (value null). Native buttons: Tab + Enter/Space
 // work, and the current choice is announced via aria-checked.
-function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false, bgMode = 'designer', themePhotoChoice = {} }) {
+function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false, bgMode = 'designer', themePhotoChoice = {}, designerArt = {} }) {
   const values = [null, ...THEMES.map((t) => t.id)];
   return (
     <div className={`note-theme-picker${compact ? ' compact' : ''}`} role="radiogroup" aria-label={label}
@@ -66,23 +83,16 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
         onClick={() => onPick(null)} title="Use the app theme and follow it when it changes">
         <span className="note-theme-follow-icon" aria-hidden="true">✦</span>
         <span className="note-theme-name">App theme</span>
-        <span className="note-theme-who">follows global</span>
       </button>
-      {THEMES.map((t) => { const lib = bgMode === 'photo' ? resolvePhoto(t.id, themePhotoChoice[t.id]) : null; const photo = lib ? `url('${lib.url}')` : null; return (
+      {THEMES.map((t) => { return (
         <button key={t.id} type="button" role="radio" aria-checked={value === t.id} tabIndex={value === t.id ? 0 : -1}
-          className={`note-theme-option${value === t.id ? ' active' : ''}${photo ? ' has-photo' : ' has-art'}`}
-          style={{ ...t.vars, background: photo
-            ? `linear-gradient(${t.vars['--bg-overlay']}, ${t.vars['--bg-overlay']}), ${photo} center/cover no-repeat, linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`
-            : `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
+          className={`note-theme-option${value === t.id ? ' active' : ''} has-art`}
+          style={{ ...t.vars, background: `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
           onClick={() => onPick(t.id)} title={`${t.name} — ${t.desc}`}
           aria-label={`${t.name} theme`}>
-          {photo
-            ? <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: photo }} />
-            : <span className="note-theme-thumb scene-thumb" aria-hidden="true"><ThemeScene themeId={t.id} /></span>}
+          <SafeThumb className="note-theme-thumb" themeId={t.id}
+            src={designerArt[t.id]?.[resolveArtId(t.id, null)]} />
           <span className="note-theme-name">{t.name}</span>
-          <span className="note-theme-dots" aria-hidden="true">
-            <i style={{ background: t.vars['--accent'] }} /><i style={{ background: t.vars['--accent2'] }} /><i style={{ background: t.vars['--card'] }} />
-          </span>
         </button>
       ); })}
     </div>
@@ -137,11 +147,11 @@ function BgAdjust({ src, settings, overlay, onChange }) {
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={endPointer} onPointerCancel={endPointer}>
         <BgLayer src={src} settings={s} overlay={overlay} />
-        <span className="bg-adjust-hint">✋ Drag karke photo ghumao · pinch = zoom</span>
+        <span className="bg-adjust-hint">Drag · pinch to zoom</span>
       </div>
       <div className="bg-adjust-controls">
         <div className="custom-bg-scope" role="radiogroup" aria-label="Background fit">
-          {[['cover', 'Cover (poora bhare)'], ['contain', 'Contain (poori photo)'], ['fill', 'Fill (kheench ke)']].map(([fit, label]) => (
+          {[['cover', 'Cover'], ['contain', 'Contain'], ['fill', 'Fill']].map(([fit, label]) => (
             <button key={fit} type="button" role="radio" aria-checked={s.fit === fit}
               className={`chip${s.fit === fit ? ' active' : ''}`} onClick={() => onChange({ ...s, fit })}>{label}</button>
           ))}
@@ -188,6 +198,16 @@ export default function App() {
   });
   useEffect(() => { safeSet(localStorage, LS_ART_CHOICE, JSON.stringify(themeArtChoice)); }, [themeArtChoice]);
   const [designerArt, setDesignerArt] = useState({});
+  const [photoThumbs, setPhotoThumbs] = useState({});
+  const thumbsRequested = useRef(new Set());
+  function ensurePhotoThumbs(themeId) {
+    if (thumbsRequested.current.has(themeId)) return;
+    thumbsRequested.current.add(themeId);
+    loadPhotoThumbs(themeId).then((map) => {
+      if (Object.keys(map).length) setPhotoThumbs((prev) => ({ ...prev, [themeId]: map }));
+      else thumbsRequested.current.delete(themeId);
+    });
+  }
   const artRequested = useRef(new Set());
   function ensureDesignerArt(themeId) {
     if (!hasDesignerArt(themeId) || artRequested.current.has(themeId)) return;
@@ -544,7 +564,7 @@ export default function App() {
   // Fetch art chunks only for themes actually on screen.
   useEffect(() => {
     ensureDesignerArt(themeId);
-    if (editing) ensureDesignerArt(resolveNoteTheme(editing, themeId).id);
+    if (editing) { ensureDesignerArt(resolveNoteTheme(editing, themeId).id); ensurePhotoThumbs(resolveNoteTheme(editing, themeId).id); }
     for (const n of visible) if (n.theme) ensureDesignerArt(n.theme);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [themeId, editing?.theme, visible]);
@@ -587,7 +607,7 @@ export default function App() {
           {pickingQuickTheme && (
             <div className="quick-theme-panel">
               
-              <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={quickTheme} label="Choose a theme for this quick note"
+              <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} designerArt={designerArt} value={quickTheme} label="Choose a theme for this quick note"
                 onPick={(id) => { setQuickTheme(id); setPickingQuickTheme(false); quickRef.current?.focus(); }} />
             </div>
           )}
@@ -769,8 +789,8 @@ export default function App() {
               <button className="btn ghost" onClick={closeEditor} aria-label="Close editor">✖</button>
             </div>
             {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
-            <details className="more-options"><summary>⚙️ Options · {editing.theme ? editingTheme.name : theme.name}</summary>
-            <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
+            <details className="more-options"><summary>⚙️ Options</summary>
+            <ThemePicker compact bgMode={bgMode} themePhotoChoice={themePhotoChoice} designerArt={designerArt} value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="custom-bg-box">
               {hasDesignerArt(editingTheme.id) && (<>
               <p className="note-theme-label">🎨 Art</p>
@@ -789,7 +809,7 @@ export default function App() {
                         if (bgScope === 'theme') setThemeArtChoice((prev) => ({ ...prev, [editingTheme.id]: a.id }));
                         else setEditing({ ...editing, theme: editingTheme.id, bgArtId: a.id });
                       }}>
-                      {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="designer-art-loading">{a.label}</span>}
+                      {thumb ? <img src={thumb} alt="" loading="eager" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <span className="designer-art-loading">{a.label}</span>}
                     </button>
                   );
                 })}
@@ -827,14 +847,11 @@ export default function App() {
                         if (bgScope === 'theme') setThemePhotoChoice((prev) => ({ ...prev, [editingTheme.id]: p.id }));
                         else setEditing({ ...editing, theme: editingTheme.id, bgPhotoId: p.id });
                       }}>
-                      <img src={p.thumb} alt="" loading="lazy" />
+                      <SafeThumb className="photo-strip-img" themeId={editingTheme.id} src={photoThumbs[editingTheme.id]?.[p.id] || p.thumb} />
                     </button>
                   );
                 })}
               </div>
-              {(() => { const cur = resolvePhoto(editingTheme.id, editing.bgPhotoId || themePhotoChoice[editingTheme.id]); return cur ? (
-                <p className="photo-library-credit">Photo: <a href={cur.sourceUrl} target="_blank" rel="noreferrer">{cur.title}</a> — {cur.photographer} · {cur.source} · {cur.licence}</p>
-              ) : null; })()}
               <p className="note-theme-label">🖼 Background</p>
               <div className="custom-bg-row">
                 <div className="custom-bg-scope" role="radiogroup" aria-label="Apply background to">
@@ -852,7 +869,7 @@ export default function App() {
                 <BgAdjust src={editingCustomBg} settings={editingBgSettings} overlay={editingOverlay} onChange={changeBgSettings} />
               )}
               {editingCustomBg && (
-                <label className="custom-bg-slider">Photo ke upar andhera (padhne ke liye)
+                <label className="custom-bg-slider">Darkness
                   <input type="range" min="0.45" max="0.95" step="0.01" value={clampOverlay(editing.bgOverlay)}
                     aria-label="Background overlay darkness"
                     onChange={(e) => setEditing({ ...editing, bgOverlay: clampOverlay(e.target.value) })} />
@@ -887,7 +904,7 @@ export default function App() {
               <PatternLock title="Set lock pattern" onComplete={(seq) => { if (isValidPattern(seq)) setLockSecret(seq.join('-')); else showToast('Pattern needs at least 4 dots.', 'error'); }} onCancel={() => {}} />
               <PinPad onSubmit={(pin) => setLockSecret('pin:' + pin)} onCancel={() => {}} /></div>}
             <div className="custom-bg-box" onPaste={(e) => { const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/')); if (files.length) { e.preventDefault(); attachPhotos(files); } }}>
-              <p className="note-theme-label">📷 Photos · paste works</p>
+              <p className="note-theme-label">📷 Photos</p>
               <button type="button" className="btn small" onClick={() => photoFileRef.current?.click()}>📷 Add photo</button>
               <input ref={photoFileRef} type="file" accept="image/*" multiple className="sr-only" aria-label="Add photos to note" onChange={(e) => { attachPhotos(e.target.files); e.target.value = ''; }} />
               {editing.photos?.length > 0 && <div className="card-photos">{editing.photos.map((ph, i) => <figure key={i}><img src={ph.src} alt={ph.caption || 'Note photo'} /><figcaption><input aria-label="Photo caption" value={ph.caption} onChange={(e) => setEditing({ ...editing, photos: editing.photos.map((x, j) => j === i ? { ...x, caption: e.target.value } : x) })} /><button type="button" className="btn small ghost" aria-label="Remove photo" onClick={() => setEditing({ ...editing, photos: editing.photos.filter((_, j) => j !== i) })}>✖</button></figcaption></figure>)}</div>}

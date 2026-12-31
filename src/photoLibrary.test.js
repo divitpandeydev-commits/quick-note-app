@@ -69,3 +69,14 @@ test('library photos keep text contrast via the theme overlay (worst-case pixels
     }
   }
 });
+
+test('embedded thumbnails exist for every library photo (strip never breaks)', async () => {
+  const { loadPhotoThumbs } = await import('./photoLibrary.js');
+  for (const [themeId, list] of Object.entries(PHOTO_LIBRARY)) {
+    const thumbs = await loadPhotoThumbs(themeId);
+    for (const p of list) {
+      assert.match(thumbs[p.id] || '', /^data:image\/(jpeg|png|webp);base64,/,
+        `${themeId}/${p.id} has an embedded thumbnail`);
+    }
+  }
+});

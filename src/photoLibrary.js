@@ -896,3 +896,38 @@ export function resolvePhoto(themeId, photoId) {
   return list.find((p) => p.id === photoId) || list[0] || null;
 }
 export function isLibraryPhotoId(themeId, photoId) { return Boolean(photoById(themeId, photoId)); }
+
+// Embedded 240px thumbnails (src/photoThumbs/<theme>.js), lazy-loaded
+// per theme so the strip always renders — even offline or when the
+// photo CDN is unreachable (the broken-thumbnail bug Divit spotted).
+// Full-size backgrounds still load from the source CDN, with the
+// designer scene behind them as fallback.
+const THUMB_LOADERS = {
+  sakura: () => import('./photoThumbs/sakura.js'),
+  ninja: () => import('./photoThumbs/ninja.js'),
+  magic: () => import('./photoThumbs/magic.js'),
+  mecha: () => import('./photoThumbs/mecha.js'),
+  samurai: () => import('./photoThumbs/samurai.js'),
+  space: () => import('./photoThumbs/space.js'),
+  'devil-pact': () => import('./photoThumbs/devil-pact.js'),
+  'twin-shadow': () => import('./photoThumbs/twin-shadow.js'),
+  'yin-yang-dragon': () => import('./photoThumbs/yin-yang-dragon.js'),
+  'gothic-hunter': () => import('./photoThumbs/gothic-hunter.js'),
+  'monarch-domain': () => import('./photoThumbs/monarch-domain.js'),
+  'crimson-samurai': () => import('./photoThumbs/crimson-samurai.js'),
+  'deepak-light': () => import('./photoThumbs/deepak-light.js'),
+  'lotus-dawn': () => import('./photoThumbs/lotus-dawn.js'),
+  'temple-morning': () => import('./photoThumbs/temple-morning.js'),
+  'peacock-feather': () => import('./photoThumbs/peacock-feather.js'),
+  'ganga-sunrise': () => import('./photoThumbs/ganga-sunrise.js'),
+};
+const thumbCache = new Map();
+export function loadPhotoThumbs(themeId) {
+  if (!THUMB_LOADERS[themeId]) return Promise.resolve({});
+  if (!thumbCache.has(themeId)) {
+    thumbCache.set(themeId, THUMB_LOADERS[themeId]()
+      .then((m) => m.default || {})
+      .catch(() => { thumbCache.delete(themeId); return {}; }));
+  }
+  return thumbCache.get(themeId);
+}
