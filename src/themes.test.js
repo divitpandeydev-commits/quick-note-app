@@ -69,3 +69,22 @@ test('resolveNoteTheme: note theme wins, null/unknown follows global', () => {
   assert.equal(resolveNoteTheme({ theme: 'bogus' }, 'space').id, 'space');
   assert.equal(themeById('bogus', 'also-bogus').id, 'sakura');
 });
+
+test('devotional photo backgrounds keep text contrast via overlay', () => {
+  const photo = THEMES.filter((x) => x.vars['--bg-image']);
+  assert.deepEqual(photo.map((x) => x.id),
+    ['deepak-light', 'lotus-dawn', 'temple-morning', 'peacock-feather', 'ganga-sunrise']);
+  for (const th of photo) {
+    const m = th.vars['--bg-overlay'].match(/rgba\((\d+),(\d+),(\d+),([\d.]+)\)/);
+    assert.ok(m, th.id + ' overlay');
+    const [r, g, b, a] = [ +m[1], +m[2], +m[3], +m[4] ];
+    assert.ok(a >= 0.8, th.id + ' overlay alpha');
+    // Worst cases: photo pixel pure black or pure white under the overlay.
+    for (const px of [0, 255]) {
+      const blend = [r, g, b].map((c) => Math.round(c * a + px * (1 - a)));
+      const hex = '#' + blend.map((c) => c.toString(16).padStart(2, '0')).join('');
+      assert.ok(contrast(th.vars['--ink'], hex) >= 4.5, th.id + ' ink over ' + hex);
+      assert.ok(contrast(th.vars['--muted'], hex) >= 4.5, th.id + ' muted over ' + hex);
+    }
+  }
+});

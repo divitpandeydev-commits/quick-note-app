@@ -4,7 +4,7 @@ body{margin:0;font-family:var(--font-body,Nunito,"Segoe UI",system-ui,sans-serif
 button,input,select,textarea{font:inherit}
 kbd{background:rgba(0,0,0,.18);border:1px solid rgba(128,128,128,.4);border-bottom-width:3px;border-radius:6px;padding:0 6px;font-size:.78em}
 .app{min-height:100vh;color:var(--ink);padding:22px clamp(14px,4vw,44px) 34px;position:relative;overflow-x:hidden;
-  background:linear-gradient(135deg,var(--bg1),var(--bg2) 52%,var(--bg3));transition:color var(--motion-standard,.24s)}
+  background:linear-gradient(var(--bg-overlay,transparent),var(--bg-overlay,transparent)),var(--bg-image,none) center/cover fixed no-repeat,linear-gradient(135deg,var(--bg1),var(--bg2) 52%,var(--bg3));transition:color var(--motion-standard,.24s)}
 .speedlines{position:fixed;inset:-40%;pointer-events:none;opacity:.10;
   background:repeating-conic-gradient(from 0deg at 50% 42%,transparent 0 4deg,var(--accent) 4deg 4.6deg,transparent 4.6deg 9deg);
   -webkit-mask-image:radial-gradient(circle at 50% 42%,transparent 26%,#000 78%);mask-image:radial-gradient(circle at 50% 42%,transparent 26%,#000 78%);

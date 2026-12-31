@@ -414,7 +414,7 @@ export default function App() {
       {editing && (
         <div className="modal-backdrop" onClick={closeEditor}>
           <section className="modal panel modal-themed" role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
-            style={{ ...editingTheme.vars, background: `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
+            style={{ ...editingTheme.vars, background: `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${editingTheme.vars['--bg-image'] || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
             {ambientOn && <Particles type={editingTheme.particles} scoped />}
             <h2 id="editor-heading" className="sr-only">Note editor</h2>
