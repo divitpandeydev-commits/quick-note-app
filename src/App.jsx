@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEMES, Mascot, Burst } from './mascots.jsx';
-import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, seedNotes, NOTE_COLORS } from './store.js';
+import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, seedNotes, normalizeTags, NOTE_COLORS } from './store.js';
+import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
 import { expressionForState } from './expression.js';
 
@@ -50,7 +51,15 @@ export default function App() {
   useEffect(() => { localStorage.setItem(LS_THEME, themeId); }, [themeId]);
   useEffect(() => { if (window.matchMedia('(pointer: fine)').matches) quickRef.current?.focus(); }, []);
 
-  const visible = useMemo(() => filterNotes(notes, { view, query, tag, sort }), [notes, view, query, tag, sort]);
+  // Search uses on-device smart ranking (title/tags weighted, typo-tolerant);
+  // with no query the chosen sort order applies as before.
+  const visible = useMemo(() => {
+    const base = filterNotes(notes, { view, query: '', tag, sort });
+    return query.trim() ? smartSearch(base, query).map((r) => r.note) : base;
+  }, [notes, view, query, tag, sort]);
+  const draftNote = useMemo(() => (editing ? { ...editing, tags: normalizeTags(editing.tags) } : null), [editing]);
+  const tagSuggestions = useMemo(() => (draftNote ? suggestTags(draftNote, notes) : []), [draftNote, notes]);
+  const related = useMemo(() => (draftNote ? relatedNotes(draftNote, notes, 4) : []), [draftNote, notes]);
   const tags = useMemo(() => allTags(notes), [notes]);
   const counts = useMemo(() => ({
     notes: notes.filter((n) => !n.archived && !n.trashed).length,
@@ -74,6 +83,20 @@ export default function App() {
   function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditing(createNote({ color: 'sakura' })); }
   function openNote(note) { openerRef.current = document.activeElement; setPreview(false); setEditing({ ...note, tags: note.tags.join(', ') }); }
   function closeEditor() { setEditing(null); openerRef.current?.focus?.(); }
+  function addSuggestedTag(t) {
+    if (!editing) return;
+    const current = normalizeTags(editing.tags);
+    if (!current.includes(t)) setEditing({ ...editing, tags: [...current, t].join(', ') });
+  }
+  function openRelated(note) {
+    // Don't silently drop unsaved edits when jumping to a related note.
+    const saved = notes.find((n) => n.id === editing?.id);
+    const dirty = editing && (editing.title.trim() || editing.body.trim())
+      && (!saved || saved.title !== editing.title || saved.body !== editing.body
+        || saved.tags.join(', ') !== normalizeTags(editing.tags).join(', '));
+    if (dirty) { showToast('Save this note first, then open the related one.', 'error'); return; }
+    openNote(note);
+  }
   function quickCapture(e) {
     e.preventDefault();
     const text = quick.trim(); if (!text) return;
@@ -174,7 +197,7 @@ export default function App() {
           ))}
         </div>
         <label className="search"><span aria-hidden="true">🔍</span> <input ref={searchRef} type="search" name="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search title, body, tags… (Ctrl+K)" aria-label="Search notes" /></label>
-        <span className="result-count" aria-live="polite">{visible.length} shown</span>
+        <span className="result-count" aria-live="polite">{visible.length} shown{query.trim() ? ' · smart ranking (on-device)' : ''}</span>
         <label className="sort">Sort
           <select name="sort" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort notes">
             {Object.entries(SORT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -268,6 +291,33 @@ export default function App() {
             <label className="tags-input">Tags (comma separated)
               <input value={editing.tags} name="tags" autoComplete="off" placeholder="ideas, study, story" onChange={(e) => setEditing({ ...editing, tags: e.target.value })} />
             </label>
+            {tagSuggestions.length > 0 && (
+              <div className="smart-box">
+                <p className="smart-label">✦ Smart suggestions (on-device) <span>from your own notes — nothing leaves this browser</span></p>
+                <div className="smart-chips">
+                  {tagSuggestions.map(({ tag: t, reason }) => (
+                    <button key={t} type="button" className="chip smart-chip" title={reason}
+                      aria-label={`Add suggested tag ${t} (${reason})`} onClick={() => addSuggestedTag(t)}>＋ #{t}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {related.length > 0 && (
+              <div className="smart-box">
+                <p className="smart-label">🔗 Related notes <span>smart suggestions (on-device)</span></p>
+                <ul className="related-list">
+                  {related.map(({ note: rel, reason }) => (
+                    <li key={rel.id}>
+                      <button type="button" className="related-item" onClick={() => openRelated(rel)}
+                        aria-label={`Open related note ${rel.title || 'Untitled'} (${reason})`}>
+                        <b>{rel.title || 'Untitled note'}</b>
+                        <span>{reason}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div className="modal-actions">
               <label className="pin-toggle"><input type="checkbox" checked={editing.pinned} onChange={(e) => setEditing({ ...editing, pinned: e.target.checked })} /> 📌 Pin this note</label>
               <button className="btn" onClick={closeEditor}>Cancel (Esc)</button>
