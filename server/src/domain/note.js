@@ -1,8 +1,12 @@
 // Mirrors the frontend note model in ../../src/store.js exactly, so sync is a clean mapping:
-// { id, title, body, tags, color, pinned, archived, trashed, createdAt, updatedAt }
+// { id, title, body, tags, color, theme, pinned, archived, trashed, createdAt, updatedAt }
+// theme = per-note theme id, or null to follow the client's global theme.
 // createdAt/updatedAt are epoch milliseconds (numbers), as in the frontend.
 // Server adds: version (revision counter), wordCount, deletedAt (tombstones only).
 export const NOTE_COLORS = ['sakura', 'sky', 'mint', 'lemon', 'grape', 'peach', 'ink'];
+export const NOTE_THEMES = ['sakura', 'ninja', 'magic', 'mecha', 'samurai', 'space',
+  'devil-pact', 'twin-shadow', 'yin-yang-dragon', 'gothic-hunter',
+  'monarch-domain', 'crimson-samurai'];
 export const NOTE_SORTS = ['pinned-updated', 'updated', 'created', 'title', 'words'];
 export const LIMITS = { title: 200, body: 100_000, tags: 12, tagLength: 32, id: 64 };
 
@@ -23,6 +27,7 @@ export function wordCount(text) {
 export function serializeNote(n) {
   return {
     id: n.id, title: n.title, body: n.body, tags: [...n.tags], color: n.color,
+    theme: n.theme ?? null,
     pinned: n.pinned, archived: n.archived, trashed: n.trashed,
     createdAt: n.createdAt, updatedAt: n.updatedAt,
     version: n.version, wordCount: n.wordCount,

@@ -32,5 +32,15 @@ export const THEMES = [
     vars: { '--bg1': '#0d090b', '--bg2': '#1a0e13', '--bg3': '#33121e', '--ink': '#fdf2f4', '--muted': '#e3c2cb', '--accent': '#fb7185', '--accent2': '#fda4af', '--card': '#1e1218', '--panel': 'rgba(26,14,19,.88)', '--accent-strong': '#9f1239', '--accent2-strong': '#881337', '--focus': '#fda4af', '--radius': '10px', '--radius-sm': '6px', '--font-display': 'Georgia,"Times New Roman",serif', '--font-body': 'Nunito,"Segoe UI",system-ui,sans-serif', '--motion-quick': '130ms', '--motion-standard': '240ms', '--motion-celebrate': '760ms', '--ease-playful': 'cubic-bezier(.23,1,.32,1)', '--ease-overshoot': 'cubic-bezier(.2,1.45,.35,1)' } },
 ];
 
+export const THEME_IDS = THEMES.map((t) => t.id);
+export function isThemeId(id) { return THEME_IDS.includes(id); }
+export function themeById(id, fallbackId = 'sakura') {
+  return THEMES.find((t) => t.id === id) || THEMES.find((t) => t.id === fallbackId) || THEMES[0];
+}
+// A note's own theme wins; notes without one (null/unknown, incl. old notes)
+// follow the global app theme.
+export function resolveNoteTheme(note, globalThemeId) {
+  return themeById(isThemeId(note?.theme) ? note.theme : globalThemeId, globalThemeId);
+}
 export const PARTICLE_TYPES = ['sakura', 'speed', 'sparkle', 'aura', 'leaf', 'stars', 'embers', 'shade', 'orbit', 'fog', 'sparks', 'maple'];
 export const CELEBRATION_TYPES = ['burst', 'ember', 'shade', 'orbit', 'lantern', 'lightning', 'maple'];

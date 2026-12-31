@@ -70,3 +70,23 @@ test('security headers present; CORS only allows configured origins', async () =
   const evil = await api(s.base, 'GET', '/api/health', { headers: { origin: 'https://evil.example' } });
   assert.notEqual(evil.headers.get('access-control-allow-origin'), 'https://evil.example');
 });
+
+test('per-note theme: valid id and null accepted, unknown rejected, filter works', async () => {
+  const bad = await api(s.base, 'POST', '/api/notes', { token: u.token, body: { title: 'x', theme: 'not-a-theme' } });
+  assert.equal(bad.status, 400); assert.ok(bad.json.error.message.includes('theme'));
+  const made = await makeNote(s.base, u.token, { title: 'Dark note', theme: 'devil-pact' });
+  assert.equal(made.status, 201); assert.equal(made.json.note.theme, 'devil-pact');
+  const plain = await makeNote(s.base, u.token, { title: 'Plain note' });
+  assert.equal(plain.json.note.theme, null);
+  const id = made.json.note.id;
+  const patched = await api(s.base, 'PATCH', `/api/notes/${id}`, { token: u.token, body: { theme: null } });
+  assert.equal(patched.status, 200); assert.equal(patched.json.note.theme, null);
+  const rethemed = await api(s.base, 'PATCH', `/api/notes/${id}`, { token: u.token, body: { theme: 'yin-yang-dragon' } });
+  assert.equal(rethemed.json.note.theme, 'yin-yang-dragon');
+  const filtered = await api(s.base, 'GET', '/api/notes?theme=yin-yang-dragon', { token: u.token });
+  assert.equal(filtered.status, 200);
+  assert.ok(filtered.json.data.some((n) => n.id === id));
+  assert.ok(filtered.json.data.every((n) => n.theme === 'yin-yang-dragon'));
+  const badQuery = await api(s.base, 'GET', '/api/notes?theme=nope', { token: u.token });
+  assert.equal(badQuery.status, 400);
+});

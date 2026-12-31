@@ -1,5 +1,5 @@
 import { badRequest } from './errors.js';
-import { NOTE_COLORS, NOTE_SORTS, LIMITS, normalizeTags } from './domain/note.js';
+import { NOTE_COLORS, NOTE_THEMES, NOTE_SORTS, LIMITS, normalizeTags } from './domain/note.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -40,7 +40,7 @@ function optString(obj, field, max, out, { trim = false } = {}) {
 // Note fields a client may write. `partial` = PATCH semantics (all optional).
 export function validateNoteInput(body, { partial = false, allowSyncFields = false } = {}) {
   requireObject(body);
-  const allowed = ['id', 'title', 'body', 'tags', 'color', 'pinned', 'archived', 'trashed',
+  const allowed = ['id', 'title', 'body', 'tags', 'color', 'theme', 'pinned', 'archived', 'trashed',
     'clientUpdatedAt', 'baseVersion', ...(allowSyncFields ? ['createdAt', 'updatedAt', 'version', 'wordCount'] : [])] // version/wordCount accepted and ignored on sync;
   rejectUnknown(body, allowed);
   const out = {};
@@ -66,6 +66,12 @@ export function validateNoteInput(body, { partial = false, allowSyncFields = fal
       throw badRequest(`"color" must be one of: ${NOTE_COLORS.join(', ')}.`, { field: 'color', allowed: NOTE_COLORS });
     }
     out.color = body.color;
+  }
+  if (body.theme !== undefined) {
+    if (body.theme !== null && !NOTE_THEMES.includes(body.theme)) {
+      throw badRequest(`"theme" must be null or one of: ${NOTE_THEMES.join(', ')}.`, { field: 'theme', allowed: NOTE_THEMES });
+    }
+    out.theme = body.theme;
   }
   for (const f of ['pinned', 'archived', 'trashed']) optBool(body, f, out);
   if (body.clientUpdatedAt !== undefined) {
@@ -117,7 +123,7 @@ export function validateAuthInput(body, { register = false } = {}) {
 }
 
 export function parseListQuery(query) {
-  const allowed = ['q', 'search', 'tag', 'color', 'pinned', 'archived', 'trashed', 'sort', 'page', 'limit', 'since'];
+  const allowed = ['q', 'search', 'tag', 'color', 'theme', 'pinned', 'archived', 'trashed', 'sort', 'page', 'limit', 'since'];
   rejectUnknown(query, allowed, 'query');
   const out = { sort: 'pinned-updated', page: 1, limit: 20 };
   const q = query.q ?? query.search;
@@ -133,6 +139,10 @@ export function parseListQuery(query) {
   if (query.color !== undefined) {
     if (!NOTE_COLORS.includes(query.color)) throw badRequest(`"color" must be one of: ${NOTE_COLORS.join(', ')}.`, { field: 'color', allowed: NOTE_COLORS });
     out.color = query.color;
+  }
+  if (query.theme !== undefined) {
+    if (!NOTE_THEMES.includes(query.theme)) throw badRequest(`"theme" must be one of: ${NOTE_THEMES.join(', ')}.`, { field: 'theme', allowed: NOTE_THEMES });
+    out.theme = query.theme;
   }
   for (const f of ['pinned', 'archived', 'trashed']) {
     if (query[f] !== undefined) {

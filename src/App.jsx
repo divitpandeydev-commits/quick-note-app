@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEMES, Mascot, Burst } from './mascots.jsx';
+import { themeById, resolveNoteTheme } from './themes.js';
 import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, seedNotes, normalizeTags, NOTE_COLORS } from './store.js';
 import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
@@ -19,13 +20,43 @@ function loadNotes() {
 }
 const fmtDate = (ts) => new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-function Particles({ type }) {
+function Particles({ type, scoped = false }) {
   const items = useMemo(() => Array.from({ length: type === 'speed' ? 14 : 18 }, (_, i) => ({
     left: (i * 37.7) % 100, delay: -((i * 1.37) % 14), dur: 7 + ((i * 53) % 9), size: 5 + ((i * 29) % 11), drift: ((i * 41) % 70) - 35,
   })), [type]);
-  return <div className={`particles particles-${type}`} aria-hidden="true">
+  return <div className={`particles particles-${type}${scoped ? ' particles-scoped' : ''}`} aria-hidden="true">
     {items.map((p, i) => <span key={i} style={{ left: `${p.left}%`, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, width: p.size, height: type === 'speed' ? 2 : p.size, '--drift': `${p.drift}px` }} />)}
   </div>;
+}
+
+// Grid of all 12 themes (mascot + name + palette preview) plus a
+// "follow app theme" choice (value null). Native buttons: Tab + Enter/Space
+// work, and the current choice is announced via aria-checked.
+function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false }) {
+  return (
+    <div className={`note-theme-picker${compact ? ' compact' : ''}`} role="radiogroup" aria-label={label}>
+      <button type="button" role="radio" aria-checked={value === null}
+        className={`note-theme-option follow${value === null ? ' active' : ''}`}
+        onClick={() => onPick(null)} title="Use the app theme and follow it when it changes">
+        <span className="note-theme-follow-icon" aria-hidden="true">✦</span>
+        <span className="note-theme-name">App theme</span>
+        <span className="note-theme-who">follows global</span>
+      </button>
+      {THEMES.map((t) => (
+        <button key={t.id} type="button" role="radio" aria-checked={value === t.id}
+          className={`note-theme-option${value === t.id ? ' active' : ''}`}
+          style={{ ...t.vars, background: `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
+          onClick={() => onPick(t.id)} title={`${t.name} — ${t.who}. ${t.desc}`}
+          aria-label={`${t.name} theme, with ${t.who}`}>
+          <Mascot id={t.mascot} size={compact ? 40 : 52} decorative />
+          <span className="note-theme-name">{t.name}</span>
+          <span className="note-theme-dots" aria-hidden="true">
+            <i style={{ background: t.vars['--accent'] }} /><i style={{ background: t.vars['--accent2'] }} /><i style={{ background: t.vars['--card'] }} />
+          </span>
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function App() {
@@ -41,6 +72,8 @@ export default function App() {
   const [burst, setBurst] = useState(0);
   const [transforming, setTransforming] = useState(false);
   const [quick, setQuick] = useState('');
+  const [quickTheme, setQuickTheme] = useState(null); // null = follow app theme
+  const [pickingQuickTheme, setPickingQuickTheme] = useState(false);
   const [importing, setImporting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const searchRef = useRef(null); const fileRef = useRef(null); const toastTimer = useRef(null);
@@ -80,7 +113,9 @@ export default function App() {
     setTransforming(true);
     setTimeout(() => { setThemeId(id); setTimeout(() => setTransforming(false), 420); }, 260);
   }
-  function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditing(createNote({ color: 'sakura' })); }
+  // New notes start on the current app theme; the editor's theme picker is
+  // right there to change it before saving (one tap, or ignore and write).
+  function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditing(createNote({ color: 'sakura', theme: themeId })); }
   function openNote(note) { openerRef.current = document.activeElement; setPreview(false); setEditing({ ...note, tags: note.tags.join(', ') }); }
   function closeEditor() { setEditing(null); openerRef.current?.focus?.(); }
   function addSuggestedTag(t) {
@@ -93,6 +128,7 @@ export default function App() {
     const saved = notes.find((n) => n.id === editing?.id);
     const dirty = editing && (editing.title.trim() || editing.body.trim())
       && (!saved || saved.title !== editing.title || saved.body !== editing.body
+        || (saved.theme || null) !== (editing.theme || null)
         || saved.tags.join(', ') !== normalizeTags(editing.tags).join(', '));
     if (dirty) { showToast('Save this note first, then open the related one.', 'error'); return; }
     openNote(note);
@@ -100,7 +136,7 @@ export default function App() {
   function quickCapture(e) {
     e.preventDefault();
     const text = quick.trim(); if (!text) return;
-    setNotes((prev) => [createNote({ title: text, body: '' }), ...prev]);
+    setNotes((prev) => [createNote({ title: text, body: '', theme: quickTheme }), ...prev]);
     setQuick(''); setView('notes'); powerUp('Captured — power up! ✦');
   }
   function saveDraft() {
@@ -137,7 +173,7 @@ export default function App() {
       if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); }
       else if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); newNote(); }
       else if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); if (editing) saveDraft(); }
-      else if (e.key === 'Escape') { if (editing) closeEditor(); else { setQuery(''); setTag(''); } }
+      else if (e.key === 'Escape') { if (pickingQuickTheme) setPickingQuickTheme(false); else if (editing) closeEditor(); else { setQuery(''); setTag(''); } }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -154,6 +190,7 @@ export default function App() {
     : view === 'trash' ? 'Trashed notes land here before they are gone for good.'
     : 'Type one line in quick capture above and press Enter — that is all it takes.';
   const heroMood = expressionForState({ toastMood: toast?.mood, isEmpty: visible.length === 0, isEditing: !!editing });
+  const editingTheme = editing ? resolveNoteTheme(editing, themeId) : theme;
 
   return (
     <div className="app" style={theme.vars} data-theme={theme.id}>
@@ -173,7 +210,20 @@ export default function App() {
             <input id="quick-capture" ref={quickRef} value={quick} onChange={(e) => setQuick(e.target.value)}
               placeholder="Quick capture… type one line, press Enter" autoComplete="off" name="quick-capture" />
             <button className="btn primary" type="submit">Capture</button>
+            <button className="btn quick-theme-btn" type="button" aria-haspopup="true" aria-expanded={pickingQuickTheme}
+              onClick={() => setPickingQuickTheme((v) => !v)}
+              title="Choose the theme for this quick note (Enter still captures instantly)">
+              <Mascot id={resolveNoteTheme({ theme: quickTheme }, themeId).mascot} size={26} decorative />
+              {quickTheme ? themeById(quickTheme).name : 'App theme'}
+            </button>
           </form>
+          {pickingQuickTheme && (
+            <div className="quick-theme-panel">
+              <p className="note-theme-label">Theme for this quick note — pick one, or press Enter to capture with the current choice.</p>
+              <ThemePicker compact value={quickTheme} label="Choose a theme for this quick note"
+                onPick={(id) => { setQuickTheme(id); setPickingQuickTheme(false); quickRef.current?.focus(); }} />
+            </div>
+          )}
           <div className="hero-actions">
             <button className="btn primary" onClick={newNote}>＋ New note <kbd>Ctrl+N</kbd></button>
             <button className="btn" onClick={exportNotes}>⬇ Export JSON</button>
@@ -226,10 +276,14 @@ export default function App() {
           </section>
         ) : (
           <section className="grid">
-            {visible.map((note, i) => (
-              <article key={note.id} className={`card color-${note.color}`} style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+            {visible.map((note, i) => { const nt = note.theme ? themeById(note.theme) : null; return (
+              <article key={note.id} className={`card color-${note.color}${nt ? ' card-themed' : ''}`}
+                style={nt
+                  ? { ...nt.vars, animationDelay: `${Math.min(i, 8) * 30}ms`, background: `linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`, color: nt.vars['--ink'], borderColor: nt.vars['--accent'] }
+                  : { animationDelay: `${Math.min(i, 8) * 30}ms` }}>
                 <div className="card-top">
                   <h2>{note.title || 'Untitled note'}</h2>
+                  {nt && <span className="card-theme-badge" title={`${nt.name} theme — with ${nt.who}`}><Mascot id={nt.mascot} size={34} decorative /><span>{nt.name}</span></span>}
                   {note.pinned && <span className="pin-badge" role="img" aria-label="Pinned">📌</span>}
                 </div>
                 <div className="card-body" dangerouslySetInnerHTML={{ __html: renderMarkdownLite(note.body) || '<p><em>No content yet.</em></p>' }} />
@@ -252,7 +306,7 @@ export default function App() {
                   </div>
                 </footer>
               </article>
-            ))}
+            ); })}
           </section>
         )}
       </main>
@@ -264,15 +318,19 @@ export default function App() {
 
       {editing && (
         <div className="modal-backdrop" onClick={closeEditor}>
-          <section className="modal panel" role="dialog" aria-modal="true" aria-labelledby="editor-title" onClick={(e) => e.stopPropagation()}
+          <section className="modal panel modal-themed" role="dialog" aria-modal="true" aria-labelledby="editor-title" onClick={(e) => e.stopPropagation()}
+            style={{ ...editingTheme.vars, background: `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
+            <Particles type={editingTheme.particles} scoped />
             <div className="modal-head">
-              <Mascot id={theme.mascot} size={56} mood="idle" decorative />
+              <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
               <input id="editor-title" className="title-input" autoFocus value={editing.title} name="title" autoComplete="off"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); bodyRef.current?.focus(); } }} placeholder="Note title…" aria-label="Note title"
                 onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
               <button className="btn ghost" onClick={closeEditor} aria-label="Close editor">✖</button>
             </div>
+            <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
+            <ThemePicker compact value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
             <div className="editor-tools">
               <div className="color-row" role="radiogroup" aria-label="Note colour">
                 {NOTE_COLORS.map((c) => (

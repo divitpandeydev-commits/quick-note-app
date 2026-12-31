@@ -83,6 +83,7 @@ export function createMemoryRepository() {
       if (f.archived !== undefined) out = out.filter((n) => n.archived === f.archived);
       if (f.pinned !== undefined) out = out.filter((n) => n.pinned === f.pinned);
       if (f.color) out = out.filter((n) => n.color === f.color);
+      if (f.theme) out = out.filter((n) => n.theme === f.theme);
       if (f.tag) out = out.filter((n) => n.tags.includes(f.tag));
       if (f.q) {
         const q = f.q.toLowerCase();

@@ -194,6 +194,7 @@ components:
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   schemas:
     Color: { type: string, enum: [sakura, sky, mint, lemon, grape, peach, ink] }
+    Theme: { type: string, nullable: true, enum: [sakura, ninja, magic, mecha, samurai, space, devil-pact, twin-shadow, yin-yang-dragon, gothic-hunter, monarch-domain, crimson-samurai], description: 'Per-note theme id; null follows the client global theme' }
     Note:
       type: object
       properties:
@@ -201,7 +202,8 @@ components:
         title: { type: string }
         body: { type: string }
         tags: { type: array, items: { type: string } }
-        color: { $ref: '#/components/schemas/Color' }
+        color: { : '#/components/schemas/Color' }
+        theme: { $ref: '#/components/schemas/Theme' }
         pinned: { type: boolean }
         archived: { type: boolean }
         trashed: { type: boolean }
@@ -216,7 +218,8 @@ components:
         title: { type: string, maxLength: 200 }
         body: { type: string, maxLength: 100000 }
         tags: { type: array, items: { type: string }, description: Normalised like the frontend (lowercase, hyphenated, max 12) }
-        color: { $ref: '#/components/schemas/Color' }
+        color: { : '#/components/schemas/Color' }
+        theme: { $ref: '#/components/schemas/Theme' }
         pinned: { type: boolean }
         archived: { type: boolean }
         trashed: { type: boolean }

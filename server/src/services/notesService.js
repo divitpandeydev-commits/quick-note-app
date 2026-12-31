@@ -3,8 +3,8 @@ import { conflict, notFound, badRequest } from '../errors.js';
 import { serializeNote, wordCount } from '../domain/note.js';
 import { validateNoteInput } from '../validation.js';
 
-const WRITE_FIELDS = ['title', 'body', 'tags', 'color', 'pinned', 'archived', 'trashed'];
-const defaults = () => ({ title: '', body: '', tags: [], color: 'sakura', pinned: false, archived: false, trashed: false });
+const WRITE_FIELDS = ['title', 'body', 'tags', 'color', 'theme', 'pinned', 'archived', 'trashed'];
+const defaults = () => ({ title: '', body: '', tags: [], color: 'sakura', theme: null, pinned: false, archived: false, trashed: false });
 
 export function createNotesService(repo, config) {
   const clampClientTime = (ms, now) => Math.min(ms, now + config.clockSkewMs);

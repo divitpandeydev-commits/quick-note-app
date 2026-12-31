@@ -1,4 +1,5 @@
 // Pure note-store logic — framework-free so it can be unit-tested with node:test.
+import { isThemeId } from './themes.js';
 export const NOTE_COLORS = ['sakura', 'sky', 'mint', 'lemon', 'grape', 'peach', 'ink'];
 let counter = 0;
 export function makeId(now = Date.now()) {
@@ -21,6 +22,8 @@ export function createNote(partial = {}, now = Date.now()) {
     body: String(partial.body || ''),
     tags: normalizeTags(partial.tags || []),
     color: NOTE_COLORS.includes(partial.color) ? partial.color : 'sakura',
+    // Per-note theme id; null = follow the global app theme (old notes too).
+    theme: isThemeId(partial.theme) ? partial.theme : null,
     pinned: Boolean(partial.pinned),
     archived: Boolean(partial.archived),
     trashed: Boolean(partial.trashed),
@@ -88,8 +91,8 @@ export function validateImport(text) {
 }
 export function seedNotes(now = Date.now()) {
   return [
-    createNote({ title: 'Welcome to Quick Note ✦', body: 'Your **anime-inspired** notebook is ready!\n\n- Press `Ctrl+K` to search\n- Press `Ctrl+N` for a new note\n- Pick a mascot theme above\n\n*All artwork here is original, drawn in code.*', tags: ['welcome', 'guide'], color: 'sakura', pinned: true }, now - 3000),
-    createNote({ title: 'Power-up checklist', body: '- [x] Dream big\n- [ ] Train daily\n- [ ] Save this note and watch the burst\n\n**Tip:** pin a note to trigger a power-up!', tags: ['ideas'], color: 'lemon' }, now - 2000),
-    createNote({ title: 'Story spark', body: 'A tiny note-keeper guards a library where every page *glows* when a memory is written honestly...', tags: ['story', 'ideas'], color: 'grape' }, now - 1000),
+    createNote({ title: 'Welcome to Quick Note ✦', body: 'Your **anime-inspired** notebook is ready!\n\n- Press `Ctrl+K` to search\n- Press `Ctrl+N` for a new note\n- Every new note can pick its own theme\n\n*All artwork here is original, drawn in code.*', tags: ['welcome', 'guide'], color: 'sakura', theme: 'sakura', pinned: true }, now - 3000),
+    createNote({ title: 'Power-up checklist', body: '- [x] Dream big\n- [ ] Train daily\n- [ ] Save this note and watch the burst\n\n**Tip:** pin a note to trigger a power-up!', tags: ['ideas'], color: 'lemon', theme: 'devil-pact' }, now - 2000),
+    createNote({ title: 'Story spark', body: 'A tiny note-keeper guards a library where every page *glows* when a memory is written honestly...', tags: ['story', 'ideas'], color: 'grape', theme: 'yin-yang-dragon' }, now - 1000),
   ];
 }

@@ -231,3 +231,35 @@ button:active{transform:scale(.97)}
   transition:transform var(--motion-quick,.14s),border-color var(--motion-quick,.14s)}
 .related-item:hover{transform:translateY(-1px);border-color:var(--accent)}
 .related-item span{color:var(--muted);font-weight:700;font-size:.8rem;overflow-wrap:anywhere}
+
+/* ===== Per-note themes: picker, themed card, themed editor ===== */
+.note-theme-label{margin:12px 0 8px;font-weight:800;color:var(--muted);font-size:.9rem;position:relative;z-index:1}
+.note-theme-label b{color:var(--ink)}
+.note-theme-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;position:relative;z-index:1}
+.note-theme-picker.compact{grid-template-columns:repeat(auto-fill,minmax(86px,1fr))}
+.note-theme-option{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:44px;padding:9px 6px;
+  border-radius:14px;border:2px solid rgba(128,128,128,.35);background:var(--card);color:var(--ink);
+  cursor:pointer;font-weight:900;font-size:.72rem;line-height:1.15;text-align:center;
+  transition:transform var(--motion-quick,.14s),border-color var(--motion-quick,.14s),box-shadow var(--motion-quick,.14s)}
+.note-theme-option:hover{transform:translateY(-3px)}
+.note-theme-option.active{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 8px 18px rgba(0,0,0,.2)}
+.note-theme-option.follow{justify-content:center}
+.note-theme-follow-icon{font-size:1.5rem;line-height:1}
+.note-theme-who{font-size:.65rem;font-weight:700;opacity:.85}
+.note-theme-dots{display:flex;gap:4px}
+.note-theme-dots i{width:11px;height:11px;border-radius:50%;border:1px solid rgba(128,128,128,.5)}
+.quick-theme-btn{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.quick-theme-panel{margin:0 0 12px;max-width:760px}
+.quick-theme-panel .note-theme-label{margin-top:0}
+.card-themed{border-width:2px}
+.card-theme-badge{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:.68rem;font-weight:900;
+  background:color-mix(in srgb,var(--accent) 18%,transparent);border:1.5px solid var(--accent);
+  border-radius:999px;padding:2px 9px 2px 3px}
+.card-themed .card-actions button{background:color-mix(in srgb,var(--card) 82%,transparent);color:var(--ink)}
+.card-themed .card-tags button{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+.card-themed .card-body code{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.modal-themed{position:relative}
+.modal-themed>*{position:relative;z-index:1}
+.particles-scoped{position:absolute;inset:0;border-radius:inherit}
+.modal-themed .particles-scoped{z-index:0}
+@media (prefers-reduced-motion:reduce){.particles-scoped{display:none}.note-theme-option:hover{transform:none}}

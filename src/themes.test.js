@@ -57,3 +57,14 @@ test('no copyrighted character or franchise names in theme data', () => {
   const text = JSON.stringify(THEMES).toLowerCase();
   for (const name of banned) assert.ok(!text.includes(name), `theme data must not name ${name}`);
 });
+
+import { THEME_IDS, isThemeId, themeById, resolveNoteTheme } from './themes.js';
+test('resolveNoteTheme: note theme wins, null/unknown follows global', () => {
+  assert.equal(THEME_IDS.length, 12);
+  assert.ok(isThemeId('devil-pact')); assert.equal(isThemeId('nope'), false);
+  assert.equal(resolveNoteTheme({ theme: 'devil-pact' }, 'sakura').id, 'devil-pact');
+  assert.equal(resolveNoteTheme({ theme: null }, 'ninja').id, 'ninja');
+  assert.equal(resolveNoteTheme({}, 'magic').id, 'magic');
+  assert.equal(resolveNoteTheme({ theme: 'bogus' }, 'space').id, 'space');
+  assert.equal(themeById('bogus', 'also-bogus').id, 'sakura');
+});

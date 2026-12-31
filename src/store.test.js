@@ -69,3 +69,20 @@ test('validateImport rejects bad JSON, wrong shape and malformed notes', () => {
   assert.equal(validateImport('[{"title":42}]').ok, false);
   assert.equal(validateImport('[]').ok, true);
 });
+test('per-note theme: valid id kept, missing/unknown follows global (null)', () => {
+  assert.equal(createNote({ title: 'x', theme: 'devil-pact' }).theme, 'devil-pact');
+  assert.equal(createNote({ title: 'old note, no theme field' }).theme, null);
+  assert.equal(createNote({ title: 'x', theme: 'not-a-theme' }).theme, null);
+  assert.equal(createNote({ title: 'x', theme: null }).theme, null);
+  const n = createNote({ title: 'x', theme: 'ninja' }, 1);
+  assert.equal(updateNote([n], n.id, { theme: 'crimson-samurai' }, 2)[0].theme, 'crimson-samurai');
+  assert.equal(updateNote([n], n.id, { title: 'y' }, 2)[0].theme, 'ninja');
+  assert.equal(updateNote([n], n.id, { theme: null }, 2)[0].theme, null);
+});
+test('per-note theme round-trips through export/import; old exports import as null', () => {
+  const themed = [createNote({ title: 'Dark', theme: 'monarch-domain' })];
+  const back = validateImport(exportJSON(themed));
+  assert.equal(back.ok, true); assert.equal(back.notes[0].theme, 'monarch-domain');
+  const old = validateImport(JSON.stringify({ notes: [{ title: 'Old', body: 'b' }] }));
+  assert.equal(old.ok, true); assert.equal(old.notes[0].theme, null);
+});

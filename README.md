@@ -36,6 +36,16 @@ switches — wrapped around a complete notes app.
   orbs, lantern glow, blue lightning bolts and falling maple leaves
 - Quick capture: type one line in the hero and press Enter to save a note;
   `Ctrl+K` jumps to search from anywhere
+- **Per-note themes:** every new note can pick its own theme — the editor
+  (New note / `Ctrl+N`) shows a picker with all twelve themes (mascot +
+  palette preview), and quick capture has a theme button beside Capture
+  (Enter still captures instantly with the current choice). The note's card
+  wears its theme's background and mascot badge, and opening the note
+  applies that theme's background, mascot and particles in the editor.
+  "App theme" makes a note follow the global theme instead; older notes
+  without a theme keep following the global theme. The choice persists in
+  localStorage, round-trips through JSON export/import, and is stored by
+  the backend API (`theme`, validated against the twelve theme ids)
 - Each theme is a full token set (palette, type, radius, motion personality)
   with text contrast checked at 4.5:1 or better
 

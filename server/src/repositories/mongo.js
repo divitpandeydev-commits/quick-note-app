@@ -26,6 +26,9 @@ const noteSchema = new mongoose.Schema({
     validate: { validator: (v) => v.length <= 12, message: 'at most 12 tags' },
   },
   color: { type: String, enum: ['sakura', 'sky', 'mint', 'lemon', 'grape', 'peach', 'ink'], default: 'sakura' },
+  theme: { type: String, enum: [null, 'sakura', 'ninja', 'magic', 'mecha', 'samurai', 'space',
+    'devil-pact', 'twin-shadow', 'yin-yang-dragon', 'gothic-hunter',
+    'monarch-domain', 'crimson-samurai'], default: null },
   pinned: { type: Boolean, default: false },
   archived: { type: Boolean, default: false },
   trashed: { type: Boolean, default: false },
@@ -89,7 +92,7 @@ deniedSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const plainUser = (u) => (u ? { id: u._id, name: u.name, email: u.email, passwordHash: u.passwordHash, createdAt: u.createdAt } : null);
 const plainNote = (n) => (n ? {
-  userId: n.userId, id: n.id, title: n.title, body: n.body, tags: [...n.tags], color: n.color,
+  userId: n.userId, id: n.id, title: n.title, body: n.body, tags: [...n.tags], color: n.color, theme: n.theme ?? null,
   pinned: n.pinned, archived: n.archived, trashed: n.trashed,
   createdAt: n.createdAt, updatedAt: n.updatedAt, version: n.version, wordCount: n.wordCount,
 } : null);
@@ -230,6 +233,7 @@ export async function createMongoRepository(uri) {
       if (f.archived !== undefined) filter.archived = f.archived;
       if (f.pinned !== undefined) filter.pinned = f.pinned;
       if (f.color) filter.color = f.color;
+      if (f.theme) filter.theme = f.theme;
       if (f.tag) filter.tags = f.tag;
       if (f.q) {
         // Substring search, matching the frontend searchNotes() semantics exactly.
