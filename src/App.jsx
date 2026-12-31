@@ -6,6 +6,8 @@ import { loadNotesFrom, saveNotesTo, safeGet, safeSet } from './storage.js';
 import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
 import { expressionForState } from './expression.js';
+import { ThemeScene } from './scenes.jsx';
+import { loadAllCustomBgs, saveCustomBg, deleteCustomBg, processImageFile, noteBgKey, themeBgKey, overlayRgba, clampOverlay, defaultBgSettings, normalizeBgSettings, dragToPos, pinchZoom, previewAspect, bgImgStyle, clampZoom } from './customBg.js';
 
 const LS_NOTES = 'quick-note-app:notes:v1';
 const LS_THEME = 'quick-note-app:theme:v1';
@@ -67,7 +69,9 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
             : `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
           onClick={() => onPick(t.id)} title={`${t.name} — ${t.who}. ${t.desc}`}
           aria-label={`${t.name} theme, with ${t.who}`}>
-          {t.vars['--bg-image'] && <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: t.vars['--bg-image'] }} />}
+          {t.vars['--bg-image']
+            ? <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: t.vars['--bg-image'] }} />
+            : <span className="note-theme-thumb scene-thumb" aria-hidden="true"><ThemeScene themeId={t.id} /></span>}
           <Mascot id={t.mascot} size={compact ? 40 : 52} decorative />
           <span className="note-theme-name">{t.name}</span>
           <span className="note-theme-dots" aria-hidden="true">
@@ -75,6 +79,76 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
           </span>
         </button>
       ))}
+    </div>
+  );
+}
+
+// User gallery background layer: transform-based render (object-fit +
+// focal object-position + scale), so crop/zoom settings apply exactly.
+function BgLayer({ src, settings, overlay }) {
+  return (
+    <div className="custom-bg-layer" aria-hidden="true">
+      <img src={src} alt="" draggable={false} style={bgImgStyle(settings)} />
+      <div className="custom-bg-shade" style={{ background: overlay }} />
+    </div>
+  );
+}
+
+// Drag to reposition, pinch or slider/buttons to zoom, fit-mode choice.
+// Pointer Events cover touch (Android) and mouse (laptop) alike.
+function BgAdjust({ src, settings, overlay, onChange }) {
+  const s = normalizeBgSettings(settings);
+  const boxRef = useRef(null);
+  const pointers = useRef(new Map());
+  const pinchStart = useRef(null);
+  function onPointerDown(e) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      pinchStart.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), settings: s };
+    }
+  }
+  function onPointerMove(e) {
+    const prev = pointers.current.get(e.pointerId);
+    if (!prev) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const box = boxRef.current?.getBoundingClientRect();
+    if (!box) return;
+    if (pointers.current.size === 2 && pinchStart.current) {
+      const [a, b] = [...pointers.current.values()];
+      onChange(pinchZoom(pinchStart.current.settings, pinchStart.current.dist, Math.hypot(a.x - b.x, a.y - b.y)));
+    } else if (pointers.current.size === 1) {
+      onChange(dragToPos(s, e.clientX - prev.x, e.clientY - prev.y, box.width, box.height));
+    }
+  }
+  const endPointer = (e) => { pointers.current.delete(e.pointerId); if (pointers.current.size < 2) pinchStart.current = null; };
+  return (
+    <div className="bg-adjust">
+      <div ref={boxRef} className="bg-adjust-preview" role="application"
+        aria-label="Background preview. Drag to choose which part of the photo shows; pinch or use the zoom slider."
+        style={{ aspectRatio: String(previewAspect(s)) }}
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+        onPointerUp={endPointer} onPointerCancel={endPointer}>
+        <BgLayer src={src} settings={s} overlay={overlay} />
+        <span className="bg-adjust-hint">✋ Drag karke photo ghumao · pinch = zoom</span>
+      </div>
+      <div className="bg-adjust-controls">
+        <div className="custom-bg-scope" role="radiogroup" aria-label="Background fit">
+          {[['cover', 'Cover (poora bhare)'], ['contain', 'Contain (poori photo)'], ['fill', 'Fill (kheench ke)']].map(([fit, label]) => (
+            <button key={fit} type="button" role="radio" aria-checked={s.fit === fit}
+              className={`chip${s.fit === fit ? ' active' : ''}`} onClick={() => onChange({ ...s, fit })}>{label}</button>
+          ))}
+        </div>
+        <div className="bg-zoom-row">
+          <button type="button" className="btn small" aria-label="Zoom out" onClick={() => onChange({ ...s, zoom: clampZoom(s.zoom - 0.2) })}>−</button>
+          <input type="range" min="0.5" max="3" step="0.05" value={s.zoom} aria-label="Background zoom"
+            onChange={(e) => onChange({ ...s, zoom: clampZoom(e.target.value) })} />
+          <button type="button" className="btn small" aria-label="Zoom in" onClick={() => onChange({ ...s, zoom: clampZoom(s.zoom + 0.2) })}>＋</button>
+          <span className="bg-zoom-val">{Math.round(s.zoom * 100)}%</span>
+          <button type="button" className="btn small ghost" onClick={() => onChange(defaultBgSettings(s.aspect, 1))}>Reset</button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -106,6 +180,18 @@ export default function App() {
   const [pickingQuickTheme, setPickingQuickTheme] = useState(false);
   const [importing, setImporting] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  // User's own gallery backgrounds (on-device only, IndexedDB): map of
+  // 'note:<id>' / 'theme:<id>' -> data URL. Never uploaded or exported.
+  const [customBgs, setCustomBgs] = useState({});
+  const [bgScope, setBgScope] = useState('note'); // 'note' | 'theme'
+  const bgFileRef = useRef(null);
+  useEffect(() => { loadAllCustomBgs().then(setCustomBgs).catch(() => {}); }, []);
+  // Crop/zoom settings for theme-scope gallery backgrounds (note-scope
+  // settings live on the note itself as bgSettings).
+  const [themeBgSettings, setThemeBgSettings] = useState(() => {
+    try { return JSON.parse(safeGet(localStorage, 'quick-note-app:bg-settings:v1').value || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { safeSet(localStorage, 'quick-note-app:bg-settings:v1', JSON.stringify(themeBgSettings)); }, [themeBgSettings]);
   const [editorError, setEditorError] = useState('');
   const searchRef = useRef(null); const fileRef = useRef(null); const toastTimer = useRef(null);
   const quickRef = useRef(null); const bodyRef = useRef(null); const openerRef = useRef(null);
@@ -122,6 +208,12 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
   useEffect(() => { safeSet(localStorage, LS_THEME, themeId); }, [themeId]);
+  // PWA/browser chrome follows the selected theme (theme-color meta).
+  useEffect(() => {
+    const bg = themeById(themeId).vars['--bg1'];
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
+    document.body.style.background = bg;
+  }, [themeId]);
   useEffect(() => { safeSet(localStorage, LS_PARTICLES, particlesPaused ? 'paused' : 'on'); }, [particlesPaused]);
   useEffect(() => {
     const onVis = () => setTabHidden(document.hidden);
@@ -219,6 +311,32 @@ export default function App() {
     closeEditor();
     powerUp(exists ? 'Note saved — power up! ✦' : 'New note created — power up! ✦');
   }
+  async function pickCustomBg(file) {
+    if (!file || !editing) return;
+    const result = await processImageFile(file);
+    if (!result.ok) { showToast(result.error, 'error'); return; }
+    const themeIdForBg = resolveNoteTheme(editing, themeId).id;
+    const key = bgScope === 'theme' ? themeBgKey(themeIdForBg) : noteBgKey(editing.id);
+    const saved = await saveCustomBg(key, result.dataUrl);
+    if (!saved.ok) { showToast(saved.error, 'error'); return; }
+    setCustomBgs((prev) => ({ ...prev, [key]: result.dataUrl }));
+    // Smart default: cover-fit centred on the photo, note sized to its aspect.
+    const defaults = defaultBgSettings(result.width, result.height);
+    if (bgScope === 'note') setEditing({ ...editing, bgCustom: true, bgSettings: defaults });
+    else setThemeBgSettings((prev) => ({ ...prev, [themeIdForBg]: defaults }));
+    powerUp(bgScope === 'theme'
+      ? 'Your photo is now this theme\'s background — saved on this device only. 🖼'
+      : 'Your photo is this note\'s background — saved on this device only. 🖼');
+  }
+  async function removeCustomBg() {
+    if (!editing) return;
+    const themeIdForBg = resolveNoteTheme(editing, themeId).id;
+    const key = bgScope === 'theme' ? themeBgKey(themeIdForBg) : noteBgKey(editing.id);
+    await deleteCustomBg(key);
+    setCustomBgs((prev) => { const next = { ...prev }; delete next[key]; return next; });
+    if (bgScope === 'note') setEditing({ ...editing, bgCustom: false });
+    showToast('Background removed — back to the theme background.');
+  }
   function act(note, flag, msg) {
     setNotes((prev) => toggleFlag(prev, note.id, flag));
     if (flag === 'pinned' && !note.pinned) { powerUp(msg); return; }
@@ -283,9 +401,32 @@ export default function App() {
     : 'Type one line in quick capture above and press Enter — that is all it takes.';
   const heroMood = expressionForState({ toastMood: toast?.mood, isEmpty: visible.length === 0, isEditing: !!editing });
   const editingTheme = editing ? resolveNoteTheme(editing, themeId) : theme;
+  // Background precedence: note's own gallery photo > theme gallery photo >
+  // theme photo (free-licence) > original drawn scene > gradient.
+  const editingCustomBg = editing
+    ? (editing.bgCustom && customBgs[noteBgKey(editing.id)]) || customBgs[themeBgKey(editingTheme.id)] || null
+    : null;
+  const editingBgIsNote = Boolean(editing?.bgCustom && customBgs[noteBgKey(editing.id)]);
+  const editingBgSettings = normalizeBgSettings(
+    editingBgIsNote ? editing.bgSettings : themeBgSettings[editingTheme.id]);
+  function changeBgSettings(next) {
+    if (bgScope === 'theme' && !editingBgIsNote) {
+      setThemeBgSettings((prev) => ({ ...prev, [editingTheme.id]: next }));
+    } else if (editing) {
+      setEditing({ ...editing, bgSettings: next });
+    }
+  }
+  const editingOverlay = overlayRgba(editingTheme.vars['--bg1'], editing?.bgOverlay);
+  const appCustomBg = customBgs[themeBgKey(theme.id)] || null;
+  const appVars = appCustomBg
+    ? { ...theme.vars, '--bg-image': 'none' }
+    : theme.vars;
 
   return (
-    <div className={`app${particlesPaused ? ' motion-paused' : ''}`} style={theme.vars} data-theme={theme.id}>
+    <div className={`app${particlesPaused ? ' motion-paused' : ''}`} style={appVars} data-theme={theme.id}>
+      {appCustomBg
+        ? <BgLayer src={appCustomBg} settings={themeBgSettings[theme.id]} overlay={overlayRgba(theme.vars['--bg1'], 0.82)} />
+        : <ThemeScene themeId={theme.id} className="app-scene" />}
       <a className="skip-link" href="#notes-main">Skip to notes</a>
       {ambientOn && <Particles type={theme.particles} />}
       {ambientOn && <div className="speedlines" aria-hidden="true" />}
@@ -392,11 +533,23 @@ export default function App() {
           </section>
         ) : (
           <section className="grid view-enter" key={view}>
-            {visible.map((note, i) => { const nt = note.theme ? themeById(note.theme) : null; return (
+            {visible.map((note, i) => { const nt = note.theme ? themeById(note.theme) : null;
+              const cardCustom = (note.bgCustom && customBgs[noteBgKey(note.id)]) || (nt && customBgs[themeBgKey(nt.id)]) || null;
+              const cardBgSettings = normalizeBgSettings(
+                note.bgCustom && customBgs[noteBgKey(note.id)] ? note.bgSettings : nt && themeBgSettings[nt.id]);
+              const cardBg = cardCustom
+                ? `linear-gradient(160deg, ${nt?.vars['--bg2'] || '#222'}, ${nt?.vars['--card'] || '#333'} 72%)`
+                : nt?.vars['--bg-image']
+                  ? `linear-gradient(${nt.vars['--bg-overlay']}, ${nt.vars['--bg-overlay']}), ${nt.vars['--bg-image']} center/cover no-repeat, linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`
+                  : nt ? `linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)` : undefined;
+              return (
               <article key={note.id} className={`card color-${note.color}${nt ? ' card-themed' : ''}`}
                 style={nt
-                  ? { ...nt.vars, animationDelay: `${Math.min(i, 8) * 30}ms`, background: `linear-gradient(160deg, ${nt.vars['--bg2']}, ${nt.vars['--card']} 72%)`, color: nt.vars['--ink'], borderColor: nt.vars['--accent'] }
+                  ? { ...nt.vars, animationDelay: `${Math.min(i, 8) * 30}ms`, background: cardBg, color: nt.vars['--ink'], borderColor: nt.vars['--accent'] }
                   : { animationDelay: `${Math.min(i, 8) * 30}ms` }}>
+                {cardCustom
+                  ? <BgLayer src={cardCustom} settings={cardBgSettings} overlay={overlayRgba(nt?.vars['--bg1'], note.bgOverlay)} />
+                  : nt && !nt.vars['--bg-image'] && <ThemeScene themeId={nt.id} className="card-scene" />}
                 <div className="card-top">
                   <h2>{note.title || 'Untitled note'}</h2>
                   {nt && <span className="card-theme-badge" title={`${nt.name} theme — with ${nt.who}`}><Mascot id={nt.mascot} size={34} decorative /><span>{nt.name}</span></span>}
@@ -435,10 +588,19 @@ export default function App() {
       {editing && (
         <div className={`modal-backdrop${editorClosing ? ' backdrop-closing' : ''}`} onClick={closeEditor}>
           <section className={`modal panel modal-themed${editorClosing ? ' modal-closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
-            style={{ ...editingTheme.vars, background: `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${editingTheme.vars['--bg-image'] || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
+            style={{ ...editingTheme.vars, background: editingCustomBg
+              ? `linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`
+              : `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${editingTheme.vars['--bg-image'] || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
+            {editingCustomBg
+              ? <BgLayer src={editingCustomBg} settings={editingBgSettings} overlay={editingOverlay} />
+              : <ThemeScene themeId={editingTheme.id} className="editor-scene" />}
             {ambientOn && <Particles type={editingTheme.particles} scoped />}
             <h2 id="editor-heading" className="sr-only">Note editor</h2>
+            {!editingCustomBg && editingTheme.vars['--bg-image'] && (
+              <div className="editor-photo-banner" aria-hidden="true"
+                style={{ backgroundImage: editingTheme.vars['--bg-image'] }} />
+            )}
             <div className="modal-head">
               <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
               <input className="title-input" id="editor-title" autoFocus value={editing.title} name="title" autoComplete="off"
@@ -450,6 +612,31 @@ export default function App() {
             {editorError && <p className="editor-error" id="editor-error" role="alert">{editorError}</p>}
             <p className="note-theme-label">🎨 Theme for this note — <b>{editing.theme ? editingTheme.name : `App theme (${theme.name})`}</b> with {editingTheme.who}. Pick any theme; this note keeps it.</p>
             <ThemePicker compact value={editing.theme || null} onPick={(id) => setEditing({ ...editing, theme: id })} />
+            <div className="custom-bg-box">
+              <p className="note-theme-label">🖼 Apni photo background — gallery se apni image lagao. Photo sirf is device par rahegi, kahin upload nahi hogi.</p>
+              <div className="custom-bg-row">
+                <div className="custom-bg-scope" role="radiogroup" aria-label="Apply background to">
+                  <button type="button" role="radio" aria-checked={bgScope === 'note'} className={`chip${bgScope === 'note' ? ' active' : ''}`} onClick={() => setBgScope('note')}>Sirf ye note</button>
+                  <button type="button" role="radio" aria-checked={bgScope === 'theme'} className={`chip${bgScope === 'theme' ? ' active' : ''}`} onClick={() => setBgScope('theme')}>Poori {editingTheme.name} theme</button>
+                </div>
+                <button type="button" className="btn small" onClick={() => bgFileRef.current?.click()}>📷 Gallery se photo chuno</button>
+                <input ref={bgFileRef} type="file" accept="image/*" className="sr-only" aria-label="Choose a background photo from your gallery"
+                  onChange={(e) => { pickCustomBg(e.target.files?.[0]); e.target.value = ''; }} />
+                {((bgScope === 'note' && editing.bgCustom) || (bgScope === 'theme' && customBgs[themeBgKey(editingTheme.id)])) && (
+                  <button type="button" className="btn small ghost" onClick={removeCustomBg}>Background hatao</button>
+                )}
+              </div>
+              {editingCustomBg && (
+                <BgAdjust src={editingCustomBg} settings={editingBgSettings} overlay={editingOverlay} onChange={changeBgSettings} />
+              )}
+              {editingCustomBg && (
+                <label className="custom-bg-slider">Photo ke upar andhera (padhne ke liye)
+                  <input type="range" min="0.45" max="0.95" step="0.01" value={clampOverlay(editing.bgOverlay)}
+                    aria-label="Background overlay darkness"
+                    onChange={(e) => setEditing({ ...editing, bgOverlay: clampOverlay(e.target.value) })} />
+                </label>
+              )}
+            </div>
             <div className="editor-tools">
               <div className="color-row" role="radiogroup" aria-label="Note colour"
                 onKeyDown={(e) => radioKeyNav(e, NOTE_COLORS, editing.color, (c) => setEditing({ ...editing, color: c }))}>
