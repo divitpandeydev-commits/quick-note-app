@@ -1,7 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Quick Note App mascot icon">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#fff1f6"/><stop offset=".55" stop-color="#ffe0ec"/><stop offset="1" stop-color="#e8f6ff"/>
-</linearGradient></defs>
-<rect width="512" height="512" fill="url(#bg)"/>
-<g transform="translate(41.0 41.0) scale(3.584)"><g class="mascot-pose"><ellipse cx="60" cy="112" rx="30" ry="6" fill="#000" opacity=".14"></ellipse><path d="M38 112 Q40 88 60 86 Q80 88 82 112 Z" fill="#fff7ed" stroke="#ec4899" stroke-width="2"></path><path d="M52 90 L60 100 L68 90" fill="none" stroke="#ec4899" stroke-width="3.5" stroke-linecap="round"></path><path class="mascot-ear mascot-ear-l" d="M30 36 L24 12 L48 26 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="2.6"></path><path d="M33 30 L30 19 L42 26 Z" fill="#fda4af"></path><path class="mascot-ear mascot-ear-r" d="M90 36 L96 12 L72 26 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="2.6"></path><path d="M87 30 L90 19 L78 26 Z" fill="#fda4af"></path><ellipse cx="60" cy="62" rx="34" ry="32" fill="#ffe4d6"></ellipse><ellipse cx="38" cy="72" rx="7" ry="4.5" fill="#ffb3c7" opacity=".85"></ellipse><ellipse cx="82" cy="72" rx="7" ry="4.5" fill="#ffb3c7" opacity=".85"></ellipse><g class="mascot-eyes"><ellipse cx="47" cy="64" rx="6" ry="9" fill="#7c2d4e"></ellipse><ellipse cx="73" cy="64" rx="6" ry="9" fill="#7c2d4e"></ellipse><circle cx="49" cy="60.5" r="2.3" fill="#fff"></circle><circle cx="75" cy="60.5" r="2.3" fill="#fff"></circle></g><path d="M51 74 Q60 83 69 74" stroke="#9d3b54" stroke-width="3.6" fill="none" stroke-linecap="round"></path><path d="M26 62 Q22 24 60 22 Q98 24 94 62 Q86 40 72 46 Q76 34 60 32 Q40 34 44 48 Q32 42 26 62 Z" fill="#f9a8d4" stroke="#ec4899" stroke-width="2"></path><circle cx="42" cy="64" r="11" fill="none" stroke="#ec4899" stroke-width="3"></circle><circle cx="78" cy="64" r="11" fill="none" stroke="#ec4899" stroke-width="3"></circle><path d="M53 64 H67" stroke="#ec4899" stroke-width="3"></path><g transform="rotate(-8 60 104)"><rect x="42" y="94" width="36" height="22" rx="3" fill="#fff" stroke="#ec4899" stroke-width="3"></rect><path d="M60 94 V116" stroke="#ec4899" stroke-width="2"></path></g></g></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Quick Note App icon">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ec4899"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#g)"/>
+  <rect x="136" y="96" width="240" height="320" rx="28" fill="#ffffff"/>
+  <rect x="176" y="160" width="160" height="26" rx="13" fill="#ec4899"/>
+  <rect x="176" y="220" width="160" height="20" rx="10" fill="#d6d3d1"/>
+  <rect x="176" y="264" width="124" height="20" rx="10" fill="#d6d3d1"/>
+  <rect x="176" y="308" width="144" height="20" rx="10" fill="#d6d3d1"/>
+  <g transform="rotate(38 356 356)">
+    <rect x="336" y="252" width="40" height="150" rx="10" fill="#1c1917"/>
+    <path d="M336 402 L356 446 L376 402 Z" fill="#fde68a"/>
+    <path d="M349 431 L356 446 L363 431 Z" fill="#1c1917"/>
+    <rect x="336" y="252" width="40" height="26" rx="10" fill="#38bdf8"/>
+  </g>
 </svg>

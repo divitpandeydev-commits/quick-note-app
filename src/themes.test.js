@@ -24,7 +24,11 @@ test('seventeen themes: original six, six dark, five devotional originals', () =
     'monarch-domain', 'crimson-samurai',
     'deepak-light', 'lotus-dawn', 'temple-morning', 'peacock-feather', 'ganga-sunrise',
   ]);
-  assert.equal(new Set(THEMES.map((t) => t.mascot)).size, 17);
+  // Clean UI: no cartoon characters anywhere in theme data.
+  for (const t of THEMES) {
+    assert.equal(t.mascot, undefined, `${t.id} must not carry a mascot`);
+    assert.equal(t.who, undefined, `${t.id} must not carry a character name`);
+  }
 });
 
 test('every theme is a full token set with known particle/celebration types', () => {
@@ -32,7 +36,7 @@ test('every theme is a full token set with known particle/celebration types', ()
     for (const v of REQUIRED_VARS) assert.ok(t.vars[v], `${t.id} missing ${v}`);
     assert.ok(PARTICLE_TYPES.includes(t.particles), `${t.id} particle ${t.particles}`);
     assert.ok(CELEBRATION_TYPES.includes(t.celebration || 'burst'), `${t.id} celebration`);
-    assert.ok(t.name && t.who && t.desc && t.personality, `${t.id} labels`);
+    assert.ok(t.name && t.desc && t.personality, `${t.id} labels`);
   }
 });
 
@@ -90,14 +94,19 @@ test('optional photo alternates keep text contrast via overlay', () => {
   }
 });
 
-import { themeFamily, FAMILY_FLASH } from './themes.js';
-test('families: 6 bright, 6 dark, 5 devotional, each with its own flash word', () => {
+import { themeFamily } from './themes.js';
+test('families: 6 bright, 6 dark, 5 devotional', () => {
   const by = { bright: [], dark: [], devotional: [] };
   for (const t of THEMES) by[themeFamily(t)].push(t.id);
   assert.equal(by.bright.length, 6); assert.equal(by.dark.length, 6); assert.equal(by.devotional.length, 5);
-  assert.deepEqual(Object.keys(FAMILY_FLASH).sort(), ['bright', 'dark', 'devotional']);
-  assert.equal(new Set(Object.values(FAMILY_FLASH)).size, 3);
   assert.equal(themeFamily(null), 'bright'); assert.equal(themeFamily({}), 'bright');
+});
+test('clean UI: no mascot characters in app source', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['./App.jsx', './screens.jsx', './themes.js', './styles.css']) {
+    const src = await readFile(new URL(f, import.meta.url), 'utf8');
+    assert.ok(!/mascot/i.test(src), `${f} must not reference mascots`);
+  }
 });
 test('celebration character is distinct per family', () => {
   const fam = (f) => new Set(THEMES.filter((t) => themeFamily(t) === f).map((t) => t.celebration || 'burst'));

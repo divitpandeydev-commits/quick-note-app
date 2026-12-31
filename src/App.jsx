@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { THEMES, Mascot, Burst } from './mascots.jsx';
-import { themeById, resolveNoteTheme, isThemeId, themeFamily, FAMILY_FLASH } from './themes.js';
+import { THEMES, themeById, resolveNoteTheme, isThemeId, themeFamily } from './themes.js';
+import { Burst } from './burst.jsx';
 import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, normalizeTags, NOTE_COLORS, IMPORT_LIMITS } from './store.js';
 import { loadNotesFrom, saveNotesTo, safeGet, safeSet } from './storage.js';
 import { suggestTags, relatedNotes, smartSearch } from './smart.js';
 import { renderMarkdownLite } from './markdown.js';
-import { expressionForState } from './expression.js';
 import { ThemeScene } from './scenes.jsx';
 import { photosForTheme, resolvePhoto } from './photoLibrary.js';
 import { artForTheme, hasDesignerArt, resolveArtId, loadDesignerArt, SCENE_ART_ID } from './designerArt.js';
@@ -54,7 +53,7 @@ function Particles({ type, scoped = false }) {
   </div>;
 }
 
-// Grid of all 17 themes (mascot + name + palette preview) plus a
+// Grid of all 17 themes (artwork thumbnail + name + palette preview) plus a
 // "follow app theme" choice (value null). Native buttons: Tab + Enter/Space
 // work, and the current choice is announced via aria-checked.
 function ThemePicker({ value, onPick, label = 'Choose a theme for this note', compact = false, bgMode = 'designer', themePhotoChoice = {} }) {
@@ -75,12 +74,11 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
           style={{ ...t.vars, background: photo
             ? `linear-gradient(${t.vars['--bg-overlay']}, ${t.vars['--bg-overlay']}), ${photo} center/cover no-repeat, linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`
             : `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
-          onClick={() => onPick(t.id)} title={`${t.name} — ${t.who}. ${t.desc}`}
-          aria-label={`${t.name} theme, with ${t.who}`}>
+          onClick={() => onPick(t.id)} title={`${t.name} — ${t.desc}`}
+          aria-label={`${t.name} theme`}>
           {photo
             ? <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: photo }} />
             : <span className="note-theme-thumb scene-thumb" aria-hidden="true"><ThemeScene themeId={t.id} /></span>}
-          <Mascot id={t.mascot} size={compact ? 40 : 52} decorative />
           <span className="note-theme-name">{t.name}</span>
           <span className="note-theme-dots" aria-hidden="true">
             <i style={{ background: t.vars['--accent'] }} /><i style={{ background: t.vars['--accent2'] }} /><i style={{ background: t.vars['--card'] }} />
@@ -408,7 +406,7 @@ export default function App() {
     e.preventDefault();
     const text = quick.trim(); if (!text) return;
     setNotes((prev) => [createNote({ title: text, body: '', theme: quickTheme, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...prev]);
-    setQuick(''); setView('notes'); powerUp('Captured — power up! ✦');
+    setQuick(''); setView('notes'); powerUp('Captured ✓');
   }
   function saveDraft() {
     if (!editing) return;
@@ -424,7 +422,7 @@ export default function App() {
     const exists = notes.some((n) => n.id === editing.id);
     setNotes((prev) => exists ? updateNote(prev, editing.id, editing) : [createNote(editing), ...prev]);
     closeEditor();
-    powerUp(exists ? 'Note saved — power up! ✦' : 'New note created — power up! ✦');
+    powerUp(exists ? 'Note saved ✓' : 'New note created ✓');
   }
   async function pickCustomBg(file) {
     if (!file || !editing) return;
@@ -510,7 +508,6 @@ export default function App() {
     : view === 'pinned' ? 'No pinned notes yet.'
     : 'No notes yet';
   const emptyHint = '';
-  const heroMood = expressionForState({ toastMood: toast?.mood, isEmpty: visible.length === 0, isEditing: !!editing });
   const editingTheme = editing ? resolveNoteTheme(editing, themeId) : theme;
   // Background precedence: note's own gallery photo > theme gallery photo >
   // designer's own theme artwork (default) — or the free-licence theme
@@ -567,12 +564,11 @@ export default function App() {
       {ambientOn && <div className="speedlines" aria-hidden="true" />}
       {transforming && (() => { const target = themeById(transforming); const fam = themeFamily(target); return (
         <div className={`transform-flash flash-${fam}`} aria-hidden="true" style={target.vars}>
-          <Mascot id={target.mascot} size={150} mood="success" decorative /><p>{FAMILY_FLASH[fam]}</p>
+          <p>{target.name}</p>
         </div> ); })()}
       {burst > 0 && <div className="burst" key={burst} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setBurst(0); }}><Burst color={theme.vars['--accent2']} variant={theme.celebration || 'burst'} /></div>}
 
       <header className="hero panel">
-        <div className="hero-mascot"><Mascot id={theme.mascot} size={64} mood={heroMood} /></div>
         <div className="hero-text">
           <h1>Quick Note <span>App</span></h1>
           <p className="tagline">{theme.name}</p>
@@ -584,7 +580,7 @@ export default function App() {
             <button className="btn quick-theme-btn" type="button" aria-haspopup="true" aria-expanded={pickingQuickTheme}
               onClick={() => setPickingQuickTheme((v) => !v)}
               title="Choose the theme for this quick note (Enter still captures instantly)">
-              <Mascot id={resolveNoteTheme({ theme: quickTheme }, themeId).mascot} size={26} decorative />
+              <span className="theme-dot" aria-hidden="true" style={{ background: resolveNoteTheme({ theme: quickTheme }, themeId).vars['--accent'] }} />
               <span className="quick-theme-name">{quickTheme ? themeById(quickTheme).name : 'App theme'}</span>
             </button>
           </form>
@@ -655,7 +651,7 @@ export default function App() {
       )}
 
       {screen === 'calendar' && <section className="panel screen-panel"><h2>📅 Calendar</h2><CalendarView notes={notes.filter((n) => !n.trashed)} monthCursor={monthCursor} setMonthCursor={setMonthCursor} onOpen={openNote} onToggleCheck={(note, itemIndex, item, nextBody) => setNotes((p) => updateNote(p, note.id, { body: nextBody ?? toggleChecklist(note.body, item?.lineIndex ?? itemIndex) }))} /></section>}
-      {screen === 'chat' && <section className="panel screen-panel"><h2>💬 Chat capture · {channel}</h2><ChatCapture notes={visible} onOpen={openNote} onSend={(text) => { setNotes((p) => [createNote({ title: '', body: text, theme: themeId, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...p]); powerUp('Sent to notes ✦'); }} /></section>}
+      {screen === 'chat' && <section className="panel screen-panel"><h2>💬 Chat capture · {channel}</h2><ChatCapture notes={visible} onOpen={openNote} onSend={(text) => { setNotes((p) => [createNote({ title: '', body: text, theme: themeId, category: category === 'All' ? 'Personal' : category, channel: channel === 'All channels' ? 'Notes' : channel }), ...p]); powerUp('Sent to notes ✓'); }} /></section>}
       {screen === 'journal' && <section className="panel screen-panel"><h2>📔 Journal</h2><JournalView notes={notes.filter((n) => !n.trashed && !n.archived)} onOpen={openNote} /></section>}
       {screen === 'themes' && <section className="panel screen-panel"><h2>🎨 Custom themes</h2><ThemePreviewGrid themes={THEMES} activeId={themeId} onPick={(id) => switchTheme(id)} /></section>}
       {screen === 'export' && <section className="panel screen-panel"><h2>⬇ Export &amp; sync</h2>
@@ -672,7 +668,7 @@ export default function App() {
       <main id="notes-main" tabIndex={-1}>
         {visible.length === 0 ? (
           <section className="empty panel view-enter" key={view}>
-            <Mascot id={theme.mascot} size={140} mood="empty" />
+            <div className="empty-icon" aria-hidden="true">📝</div>
             <h2>{emptyText}</h2>
             
             {(query || tag) && <button className="btn primary" onClick={() => { setQuery(''); setTag(''); searchRef.current?.focus(); }}>Clear search &amp; tag</button>}
@@ -712,7 +708,7 @@ export default function App() {
                   : nt && !cardImage && <ThemeScene themeId={nt.id} className="card-scene" />}
                 <div className="card-top">
                   <h2>{note.title || 'Untitled note'}</h2>
-                  {nt && <span className="card-theme-badge" title={`${nt.name} theme — with ${nt.who}`}><Mascot id={nt.mascot} size={34} decorative /><span>{nt.name}</span></span>}
+                  {nt && <span className="card-theme-badge" title={`${nt.name} theme`}><span className="theme-dot" aria-hidden="true" style={{ background: nt.vars['--accent'] }} /><span>{nt.name}</span></span>}
                   {note.pinned && <span className="pin-badge" role="img" aria-label="Pinned">📌</span>}
                 </div>
                 <div className="card-meta-row"><span>{note.category}</span><span>#{note.channel}</span>{note.reminderAt && <span>⏰ {new Date(note.reminderAt).toLocaleString()}</span>}{note.locked && <span>🔒 Locked</span>}</div>
@@ -729,7 +725,7 @@ export default function App() {
                   <div className="card-actions">
                     {view !== 'trash' && <>
                       <button title="Edit" aria-label={`Edit note ${note.title || 'Untitled'}`} onClick={() => openNote(note)}>✏️</button>
-                      <button title={note.pinned ? 'Unpin' : 'Pin'} aria-label={`${note.pinned ? 'Unpin' : 'Pin'} note ${note.title || 'Untitled'}`} aria-pressed={note.pinned} onClick={() => act(note, 'pinned', note.pinned ? 'Unpinned.' : 'Pinned — power up! 📌')}>📌</button>
+                      <button title={note.pinned ? 'Unpin' : 'Pin'} aria-label={`${note.pinned ? 'Unpin' : 'Pin'} note ${note.title || 'Untitled'}`} aria-pressed={note.pinned} onClick={() => act(note, 'pinned', note.pinned ? 'Unpinned.' : 'Pinned 📌')}>📌</button>
                       <button title={note.archived ? 'Unarchive' : 'Archive'} aria-label={`${note.archived ? 'Unarchive' : 'Archive'} note ${note.title || 'Untitled'}`} aria-pressed={note.archived} onClick={() => act(note, 'archived', note.archived ? 'Restored from archive.' : 'Archived.')}>🗄</button>
                       <button title="Move to trash" aria-label={`Move note ${note.title || 'Untitled'} to trash`} onClick={() => act(note, 'trashed', 'Moved to trash.')}>🗑</button>
                     </>}
@@ -766,7 +762,6 @@ export default function App() {
                 style={{ backgroundImage: photoBg(editingTheme, editing) || artBg(editingTheme, editing) }} />
             )}
             <div className="modal-head">
-              <Mascot id={editingTheme.mascot} size={56} mood="idle" decorative />
               <input className="title-input" id="editor-title" autoFocus value={editing.title} name="title" autoComplete="off"
                 aria-invalid={Boolean(editorError)} aria-describedby={editorError ? 'editor-error' : undefined}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); bodyRef.current?.focus(); } }} placeholder="Note title…" aria-label="Note title"
@@ -952,7 +947,7 @@ export default function App() {
       <div aria-live={toast?.mood === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
         {toast && (
           <div className={`toast toast-${toast.mood}`} key={toast.key} role={toast.mood === 'error' ? 'alert' : 'status'}>
-            <Mascot id={theme.mascot} size={52} mood={toast.mood} decorative /><span>{toast.msg}</span>
+            <span className="toast-icon" aria-hidden="true">{toast.mood === 'error' ? '!' : toast.mood === 'success' ? '✓' : 'i'}</span><span>{toast.msg}</span>
             {toast.action && (
               <button type="button" className="btn small toast-action"
                 onClick={() => { const a = toast.action; setToast(null); a.onAction(); }}>{toast.action.label}</button>

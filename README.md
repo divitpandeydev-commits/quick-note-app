@@ -1,19 +1,16 @@
-# Quick Note App ✦ Anime Edition
+# Quick Note App
 
-A fast, joyful notes app with an original anime-inspired look: seventeen
-hand-drawn SVG mascots, seventeen animated worlds (six bright, six dark,
-five devotional),
-sakura petals, speed lines, aura bursts and transformation-style theme
-switches — wrapped around a complete notes app.
+A clean, simple notes app: seventeen colourful themes (six bright, six
+dark, five devotional) with designer artwork and photo backgrounds,
+colourful note cards, pattern lock, calendar, reminders and channels.
 
-> **Original artwork note:** every mascot, scene and effect in this project was
-> created from scratch in code (inline SVG + CSS) for this app, inspired by
-> general anime aesthetics and tropes (chibi proportions, speed lines, sakura,
-> power-up auras, starry skies). The dark collection takes only a general
-> aesthetic direction (dark, black-and-white, powerful) from reference mood
-> images — every mascot silhouette, costume and prop was invented for this
-> app. No copyrighted characters, artwork, screenshots, or video clips are
-> used or embedded anywhere.
+> **Original artwork note:** every scene and effect in this project was
+> created from scratch in code (inline SVG + CSS) for this app. The dark
+> collection takes only a general aesthetic direction (dark,
+> black-and-white, powerful) from reference mood images. No copyrighted
+> characters, artwork, screenshots, or video clips are used or embedded
+> anywhere. The UI has no cartoon characters — clean cards, colour dots
+> and simple icons only.
 
 ## Features
 
@@ -29,29 +26,27 @@ switches — wrapped around a complete notes app.
   quarantined under a `…:corrupt:<timestamp>` key before anything is
   overwritten, recoverable notes are kept, and a full/unavailable storage
   shows an error toast instead of failing silently
-- Empty states (with one-tap starter prompts) and toast notifications with
-  mascot reactions; trashing/archiving offers **Undo** in the toast
+- Empty states (with one-tap starter prompts) and simple toast
+  notifications; trashing/archiving offers **Undo** in the toast
   (delete-forever keeps its explicit confirm)
 - **Pause particles** toggle (persisted) stops the ambient background and
   idle motion; particles also stop while the tab is hidden
-- Power-up burst animation on save/pin; transformation flash on theme switch
-- Animated particle backgrounds per theme; card entrance/hover animations;
-  mascot idle bobbing and blinking
+- Small check-burst animation on save/pin; theme-name flash on theme switch
+- Animated particle backgrounds per theme; card entrance/hover animations
 - Respects `prefers-reduced-motion` (still pose, opacity only); responsive
   layout; keyboard accessible with visible focus, labelled icon buttons,
   `aria-live` toasts and >=24px touch targets
-- Mascot expression states bound to real state — idle (breathing/blinking),
-  empty, success (save/pin/import celebration) and error — for all seventeen mascots
 - Per-theme celebration variants: ember sparks, ink wisps, orbiting twin
   orbs, lantern glow, blue lightning bolts and falling maple leaves
 - Quick capture: type one line in the hero and press Enter to save a note;
   `Ctrl+K` jumps to search from anywhere
 - **Per-note themes:** every new note can pick its own theme — the editor
-  (New note / `Ctrl+N`) shows a picker with all seventeen themes (mascot +
-  palette preview), and quick capture has a theme button beside Capture
-  (Enter still captures instantly with the current choice). The note's card
-  wears its theme's background and mascot badge, and opening the note
-  applies that theme's background, mascot and particles in the editor.
+  (New note / `Ctrl+N`) shows a picker with all seventeen themes (artwork
+  thumbnail + palette preview), and quick capture has a theme button beside
+  Capture (Enter still captures instantly with the current choice). The
+  note's card wears its theme's background and a colour-dot theme badge,
+  and opening the note applies that theme's background and particles in
+  the editor.
   "App theme" makes a note follow the global theme instead; older notes
   without a theme keep following the global theme. The choice persists in
   localStorage, round-trips through JSON export/import, and is stored by
@@ -59,31 +54,31 @@ switches — wrapped around a complete notes app.
 - Each theme is a full token set (palette, type, radius, motion personality)
   with text contrast checked at 4.5:1 or better
 
-## Themes & mascots (all original)
+## Themes (all original)
 
-| Theme | Mascot | Mood |
-|---|---|---|
-| Sakura Library | Hana, cat-eared librarian | Falling petals, warm paper |
-| Shadow Scroll | Kage, chibi ninja note-keeper | Speed lines, midnight ink |
-| Starlight Scribe | Mimi, magical-girl scribe | Sparkles, transformation glow |
-| Mecha Hangar | Rex, mecha pilot | Rising aura, steel sky |
-| Bamboo Verse | Ren, samurai poet | Drifting leaves, calm ink |
-| Star Cadet | Nova, space cadet | Shonen starfield, comet glow |
-| Devil Pact | Vex, horned imp archivist | Black, bone-white & ember red |
-| Twin Shadow | Yoru, shadow wolf pup | Ink shadows, moonlit white |
-| Yin-Yang Dragon | Ryu, twin-dragon sprite | Balance of black & white scales |
-| Gothic Hunter | Silas, lantern keeper | Fog, stone & lantern gold |
-| Monarch's Domain | Kuro, hooded shadow sovereign | Void black, blue lightning |
-| Crimson Samurai | Akari, crimson maple ronin | Black armour, falling red maple |
-| Deepak Light | Deep, diya flame keeper | Warm gold, maroon, steady flame |
-| Lotus Dawn | Kamal, lotus sprite | Pink petals, saffron, cream |
-| Temple Morning | Ghanti, temple bell sprite | Sandstone, saffron, morning sky |
-| Peacock Feather | Moru, peacock chick | Deep teal, blue, gold feather-eyes |
-| Ganga Sunrise | Kalash, sunrise vessel sprite | Dawn orange over soft blue water |
+| Theme | Mood |
+|---|---|
+| Sakura Library | Falling petals, warm paper |
+| Shadow Scroll | Speed lines, midnight ink |
+| Starlight Scribe | Sparkles, transformation glow |
+| Mecha Hangar | Rising aura, steel sky |
+| Bamboo Verse | Drifting leaves, calm ink |
+| Star Cadet | Shonen starfield, comet glow |
+| Devil Pact | Black, bone-white & ember red |
+| Twin Shadow | Ink shadows, moonlit white |
+| Yin-Yang Dragon | Balance of black & white scales |
+| Gothic Hunter | Fog, stone & lantern gold |
+| Monarch's Domain | Void black, blue lightning |
+| Crimson Samurai | Black armour, falling red maple |
+| Deepak Light | Warm gold, maroon, steady flame |
+| Lotus Dawn | Pink petals, saffron, cream |
+| Temple Morning | Sandstone, saffron, morning sky |
+| Peacock Feather | Deep teal, blue, gold feather-eyes |
+| Ganga Sunrise | Dawn orange over soft blue water |
 
 The five devotional themes use original sacred motifs drawn in code (diya
 flame, lotus, temple bell and shikhara silhouette, peacock feather, kalash
-and conch). No deity is depicted; mascots are respectful symbolic companions.
+and conch). No deity is depicted; the motifs are respectful symbols only.
 
 **Theme default images — designer's own artwork:** every one of the 17
 themes has an original layered SVG scene drawn in code by the design team
@@ -139,7 +134,7 @@ falls back to its theme background on other devices).
 
 ## Tech stack
 
-React 18 + Vite 5. Mascots and scenes are original inline SVG/CSS in code;
+React 18 + Vite 5. characters and scenes are original inline SVG/CSS in code;
 designer theme artwork is inline SVG (offline); optional photo library loads from the Pexels/Unsplash CDNs (see CREDITS.md).
 Fonts load from Google Fonts with system-font fallbacks, so the app still
 works offline. Note logic lives in framework-free modules (`src/store.js`,
@@ -203,7 +198,7 @@ notes) and save under `docs/screenshots/`:
 2. `02-editor-markdown.png` — editor with markdown formatting visible.
 3. `03-search-tags.png` — search + tag filter applied.
 4. `04-themes.png` — theme picker / a second theme applied.
-5. `05-mascot-expressions.png` — mascot expressions (original art).
+5. `05-character-expressions.png` — character expressions (original art).
 6. `06-trash-archive.png` — archive/trash view with restore.
 7. `07-import-export.png` — import/export controls.
 8. `08-mobile-grid.png` + `09-mobile-editor.png` — mobile layouts.

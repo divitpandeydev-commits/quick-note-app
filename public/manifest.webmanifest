@@ -1,7 +1,7 @@
 {
-  "name": "Quick Note App — Anime Edition",
+  "name": "Quick Note App",
   "short_name": "Quick Note",
-  "description": "Original anime-inspired notes app with hand-drawn SVG mascots and animated themes. Notes live in your browser.",
+  "description": "Clean, simple notes app with colourful themes. Notes live in your browser.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

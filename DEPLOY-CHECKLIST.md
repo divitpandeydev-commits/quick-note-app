@@ -71,7 +71,7 @@ after a pause is slow — expected, not a bug).
 - [ ] `GET https://<render-host>/api/ready` → 200 `ready`.
 - [ ] Register a throwaway user via the API, create/list/search a note,
       trash + restore it, then delete the throwaway data if possible.
-- [ ] Open the Vercel URL: notes grid, editor, themes/mascots, search and
+- [ ] Open the Vercel URL: notes grid, editor, themes, search and
       keyboard shortcuts work; create a note, refresh, confirm it persists
       (localStorage). Footer honesty text (notes live in the browser) is
       visible — it stays until sync is wired and verified.

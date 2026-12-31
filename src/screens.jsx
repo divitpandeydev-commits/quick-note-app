@@ -31,7 +31,7 @@
 //                    counts   = { notes?, images?, themes?, channels?, ... }
 //                    syncPanel = React node rendered verbatim (optional)
 //   ThemePreviewGrid onPick(themeId, theme)
-//                    themes = theme objects ({id, mascot, name, desc, vars})
+//                    themes = theme objects ({id, name, desc, vars})
 //                    activeId = theme id string
 //
 // Notes are the store.js shape: {id, title, body, color, channel, tags,
@@ -49,7 +49,6 @@ import {
   notesOnDate,
 } from './features.js';
 import { ThemeScene } from './scenes.jsx';
-import { Mascot } from './mascots.jsx';
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -1008,12 +1007,8 @@ export function ThemePreviewGrid({ themes = [], activeId, onPick }) {
             <span className="scr-theme-scene" aria-hidden="true">
               <ThemeScene themeId={theme.id} className="scr-theme-scene-svg" />
             </span>
-            <span className="scr-theme-mascot" aria-hidden="true">
-              {theme.mascot && <Mascot id={theme.mascot} size={56} decorative />}
-            </span>
             <span className="scr-theme-name">{theme.name || theme.id}</span>
             {theme.desc && <span className="scr-theme-desc">{theme.desc}</span>}
-            {theme.who && <span className="scr-theme-who">{theme.who}</span>}
             <span className="scr-theme-swatches" aria-hidden="true">
               {['--accent', '--accent2', '--card'].map((v) => (
                 vars[v] && (

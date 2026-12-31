@@ -116,5 +116,5 @@ pages — re-check a source page before relying on an exact credit.
 Licence summaries: https://www.pexels.com/license/ ·
 https://unsplash.com/license
 
-All mascots and other artwork in this app are original inline SVG drawn
+All artwork in this app is original inline SVG drawn
 in code; no religious artwork or deity imagery is reproduced.
