@@ -1,0 +1,32 @@
+# Render Blueprint — Quick Note App API (free tier).
+# Env var NAMES only: secret values are entered in the Render dashboard
+# (sync: false) and never committed. See DEPLOY-CHECKLIST.md.
+services:
+  - type: web
+    name: quick-note-app-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      # Render injects PORT automatically; the server reads process.env.PORT.
+      - key: JWT_SECRET
+        sync: false # >= 32 random characters; server refuses weak/missing in production
+      - key: MONGODB_URI
+        sync: false # MongoDB Atlas connection string (create Atlas account first).
+        # WARNING: if unset the API runs in-memory and loses all data on restart.
+      - key: CORS_ORIGINS
+        sync: false # comma-separated allowlist, e.g. https://<frontend>.vercel.app
+      - key: ACCESS_TOKEN_TTL_SEC
+        value: "900"
+      - key: REFRESH_TOKEN_TTL_DAYS
+        value: "7"
+      - key: BCRYPT_ROUNDS
+        value: "12"

@@ -54,5 +54,14 @@ export function themeById(id, fallbackId = 'sakura') {
 export function resolveNoteTheme(note, globalThemeId) {
   return themeById(isThemeId(note?.theme) ? note.theme : globalThemeId, globalThemeId);
 }
+// Theme family drives the transformation flash and celebration character:
+// bright = starburst pop, dark = sharp awakening, devotional = gentle glow.
+export function themeFamily(theme) {
+  const p = theme?.personality || '';
+  if (p.startsWith('dark-')) return 'dark';
+  if (p.startsWith('devotional-')) return 'devotional';
+  return 'bright';
+}
+export const FAMILY_FLASH = { bright: 'TRANSFORM!', dark: 'AWAKEN!', devotional: 'BLESSING ✦' };
 export const PARTICLE_TYPES = ['sakura', 'speed', 'sparkle', 'aura', 'leaf', 'stars', 'embers', 'shade', 'orbit', 'fog', 'sparks', 'maple', 'flame', 'petal', 'marigold', 'feather', 'rays'];
 export const CELEBRATION_TYPES = ['burst', 'ember', 'shade', 'orbit', 'lantern', 'lightning', 'maple', 'flame', 'petal', 'marigold', 'feather', 'rays'];

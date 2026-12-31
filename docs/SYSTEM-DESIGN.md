@@ -576,12 +576,12 @@ No application code was changed for this audit.
 | # | Gap | Severity | Evidence |
 |---|---|---|---|
 | G1 | **Frontend never calls the API** — no auth UI, no sync engine, no offline queue; `server/` also not yet on GitHub `main`. The whole Week 3 value is unwired | High (product) | No `fetch`/XHR/`/api` in `src/`; README: "The frontend does not call it yet" |
-| G2 | **`localStorage` write has no error handling** — quota exhaustion throws uncaught; the edit appears saved but is not persisted | High (data loss) | `src/App.jsx`: `useEffect(() => { localStorage.setItem(…) }, [notes])` with no `try/catch` |
-| G3 | **Corrupted storage is overwritten by seed notes** — recoverable data destroyed on first load after corruption | High (data loss) | `loadNotes()` falls through to `seedNotes()`; the persist effect then writes over the original blob |
+| G2 | **FIXED 31 Dec 2026 (double increment)** — `src/storage.js` `safeSet`/`saveNotesTo`; quota toast, in-tab state kept.  ~~**`localStorage` write has no error handling** — quota exhaustion throws uncaught; the edit appears saved but is not persisted | High (data loss) | `src/App.jsx`: `useEffect(() => { localStorage.setItem(…) }, [notes])` with no `try/catch` |
+| G3 | **FIXED 31 Dec 2026 (double increment)** — raw blob quarantined to `…:corrupt:<ts>` before seeding; junk entries recovered, download offered if quarantine fails.  ~~**Corrupted storage is overwritten by seed notes** — recoverable data destroyed on first load after corruption | High (data loss) | `loadNotes()` falls through to `seedNotes()`; the persist effect then writes over the original blob |
 | G4 | **Refresh-token storage undecided** — API returns it in JSON body; naive wiring puts a 7-day credential in `localStorage` (XSS-exfiltratable) | Medium (security) | `authService.issueTokens` returns body tokens; no cookie path exists |
-| G5 | **Delta-sync paging can skip changes** — notes and tombstones are each sliced to `limit` independently, then `nextSince` is the max stamp across *both* returned streams; items in the truncated stream older than that max are skipped forever. Same-timestamp items beyond the limit are likewise skipped by the strict `>` comparison | High (sync correctness) | `repositories/memory.js` `listChangedSince`; `notesService.delta` `nextSince` computation. Fix direction: single merged stream ordered by `(stamp, id)` with a compound cursor, or per-stream cursors |
+| G5 | **FIXED 31 Dec 2026 (double increment)** — merged `(stamp, kind, id)` stream + opaque `nextCursor` in both repositories; same-timestamp paging regression-tested.  ~~**Delta-sync paging can skip changes** — notes and tombstones are each sliced to `limit` independently, then `nextSince` is the max stamp across *both* returned streams; items in the truncated stream older than that max are skipped forever. Same-timestamp items beyond the limit are likewise skipped by the strict `>` comparison | High (sync correctness) | `repositories/memory.js` `listChangedSince`; `notesService.delta` `nextSince` computation. Fix direction: single merged stream ordered by `(stamp, id)` with a compound cursor, or per-stream cursors |
 | G6 | **No client tombstones** — permanent delete in the frontend leaves no trace, so first sync resurrects server copies; conversely a bulk-sync *create* preserves an old client `updatedAt`, so other devices whose watermark is past it never receive that note via delta | High (sync correctness) | `permanentlyDelete` in `src/store.js`; `bulkSync` create path sets `updatedAt: clampClientTime(clientUpdatedAt, now)` with no floor |
-| G7 | **Import lacks size caps and de-duplication** — 5,000 notes of unbounded body size can exhaust storage in one action; re-importing the same file duplicates everything (fresh ids) | Medium | `validateImport` in `src/store.js` (count cap only) |
+| G7 | **FIXED 31 Dec 2026 (double increment)** — 5 MB file cap (checked pre-read), title 200/body 100k mirroring server, dedupe on (title, createdAt, body) with skipped-count report.  ~~**Import lacks size caps and de-duplication** — 5,000 notes of unbounded body size can exhaust storage in one action; re-importing the same file duplicates everything (fresh ids) | Medium | `validateImport` in `src/store.js` (count cap only) |
 | G8 | **Production can silently run in memory mode** — forgetting `MONGODB_URI` loses all data on restart; only `/api/health` reveals it. JWT secret has a production guard; data mode does not | Medium (ops) | `repositories/index.js`; `config.js` guards `JWT_SECRET` only |
 | G9 | **Frontend note limits diverge from server limits** — title/body uncapped locally vs 200 / 100,000 on the server; a locally-valid note can be rejected at sync time | Medium | `createNote` (no caps) vs `LIMITS` in `server/src/domain/note.js` |
 | G10 | **Whole-list rendering + full-body markdown per card, every render** — first scaling wall (§4); `plainExcerpt` exists but the grid does not use it | Medium (perf) | `visible.map(…)` in `src/App.jsx`; no memoised card component |
@@ -657,3 +657,20 @@ attachments via object storage, collaboration (reopens the CRDT question).
 - Performance figures in §4 are budgets and estimates from code inspection,
   **not** measurements — the Week 2 baseline (roadmap item 4) is what turns
   them into facts.
+
+---
+
+## 12. Gap audit update — 31 Dec 2026 (evening re-verification)
+
+Re-checked against the code in this workspace on 31 Dec 2026 (no git
+history available in the build folders, so evidence is file/code state,
+not commits). Only items with direct evidence are marked changed; all
+other §10 gaps remain open as written.
+
+| # | Status change | Evidence |
+|---|---|---|
+| G13 (`expression.test.js` not in test script) | **Closed** | Frontend `npm test` now runs `store`, `markdown`, `expression`, `smart`, and `themes` test files (`package.json`). |
+| CI (roadmap support) | Added | `.github/workflows/ci.yml` runs frontend tests + build and server tests on push to `main` and PRs. |
+| G1 (frontend never calls API) | Still open (re-verified) | No `fetch`/`/api`/`VITE_` reference in frontend `src/` (excluding tests); README still states the frontend does not call the API yet. |
+| G2/G3 (storage write/corruption) | Still open (re-verified) | `src/App.jsx` persist effect still calls `localStorage.setItem` with no `try/catch`; `loadNotes()` still falls through to seed notes on corruption. |
+| Deploy readiness (new, not a §10 gap) | Config added, deploy blocked | Root `vercel.json` (SPA fallback), root `render.yaml` (free Node API service, `/api/health`, env names only), `DEPLOY-CHECKLIST.md` added 31 Dec 2026. Blocked on Divit: Vercel access, Render + Atlas accounts, strong `JWT_SECRET`. Not deployed; G8 warning (memory mode if `MONGODB_URI` unset) is called out in the checklist. |

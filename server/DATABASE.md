@@ -134,17 +134,40 @@ Keep a non-transaction fallback for standalone/in-memory mode, and test the
 transaction path against a real replica set before enabling it — it cannot
 be verified against the in-memory repository.
 
-### Known delta-pagination caveat
+### Delta pagination — composite cursor (fixed 31 Dec 2026, gap G5)
 
-Delta pull pages notes and tombstones as two separately-limited streams
-merged by timestamp (`nextSince` = newest stamp returned). With more than
-`limit` changes sharing nearby timestamps, a client paging with
-`since=nextSince` can skip items whose stamp is ≤ `nextSince` but which
-fell beyond the page. At current scale (default limit is generous, notes
-are per-user) this is unlikely to bite, but the correct fix is a composite
-cursor (`since` + last id, per stream) — an API change to make before
-raising sync volume, noted here so it is not rediscovered as "sync lost my
-note".
+Delta pull is ONE merged stream ordered by `(stamp, kind, id)` — kind
+`n` (note) before `t` (tombstone) at equal stamps — and the page `limit`
+applies to the merged stream. First pull: `?since=<epoch-ms|ISO>`. While
+`meta.hasMore`, page with `?cursor=<meta.nextCursor>` (opaque base64url
+`{v,t,k,i}` of the last delivered entry; sending both `since` and
+`cursor` is a 400). This replaced two separately-limited streams paged by
+a bare `nextSince` timestamp, which skipped same-timestamp entries and
+entries hidden behind the other stream's newer stamp. `meta.nextSince`
+is now only a final watermark hint (null while `hasMore`). Both
+repositories implement the same contract; the Mongo queries ride the
+`{userId, updatedAt, id}` / `{userId, deletedAt, id}` indexes below.
+Regression tests: `server/test/sync.test.js` (same-timestamp paging,
+merged notes+tombstones, cursor validation). The Mongo path is
+code-reviewed against the memory contract but not integration-tested
+against a live MongoDB in this increment.
+
+### Index keep/drop verdicts (31 Dec 2026)
+
+| Index | Verdict | Why |
+|---|---|---|
+| `qnusers {email}` unique | **Keep** | Registration race-safety + login lookup |
+| `qnnotes {userId,id}` unique | **Keep** | Per-user client-id uniqueness; every note read |
+| `qnnotes {userId,updatedAt,id}` | **Keep** | Delta-sync merged-stream sort/cursor |
+| `qnnotes {userId,trashed,archived,pinned:-1,updatedAt:-1}` | **Keep** | Default list views (pinned-updated) |
+| `qnnotes {userId,trashed,tags}` | **Keep** | Tag filter + tagCounts aggregation |
+| `qnnotes` text `{title,body,tags}` | **Drop candidate** | Unused by today's substring `?q=`; taxes every write. Drop via schema change + `db:indexes -- --apply` unless relevance-ranked search is scheduled — decision for the senior lead, not done silently here |
+| `qntombstones {userId,id}` unique + `{userId,deletedAt,id}` + TTL `expiresAt` | **Keep** | Resurrection guard, delta sort, 90-day cleanup |
+| `qnrefreshtokens {tokenHash}` unique, `{userId}`, TTL `purgeAt` | **Keep** | Rotation claim, revoke-all, self-cleanup |
+| `qndeniedtokens {jti}` unique + TTL `expiresAt` | **Keep** | Access-token denylist, self-cleanup |
+
+No index was added or dropped in this increment; the composite cursor
+needed none beyond the existing delta indexes.
 
 ## Seeding
 

@@ -86,3 +86,24 @@ test('per-note theme round-trips through export/import; old exports import as nu
   const old = validateImport(JSON.stringify({ notes: [{ title: 'Old', body: 'b' }] }));
   assert.equal(old.ok, true); assert.equal(old.notes[0].theme, null);
 });
+
+test('validateImport caps file size, count, title and body (G7)', async () => {
+  const { IMPORT_LIMITS } = await import('./store.js');
+  assert.equal(validateImport('x'.repeat(IMPORT_LIMITS.maxBytes + 1)).ok, false);
+  assert.match(validateImport(JSON.stringify([{ title: 't'.repeat(201), body: '' }])).error, /title is over 200/);
+  assert.match(validateImport(JSON.stringify([{ title: 'ok', body: 'b'.repeat(100_001) }])).error, /body is over/);
+  assert.equal(validateImport(JSON.stringify([{ title: 't'.repeat(200), body: 'b'.repeat(100_000) }])).ok, true);
+  assert.equal(validateImport(JSON.stringify([{ title: 42, body: 'x' }])).ok, false);
+  assert.equal(validateImport('[null]').ok, false);
+});
+test('validateImport de-duplicates re-imports and in-file repeats, with a report count', () => {
+  const existing = [createNote({ title: 'Keep', body: 'me' }, 111)];
+  const file = exportJSON([...existing, createNote({ title: 'New', body: 'n' }, 222), createNote({ title: 'New', body: 'n' }, 222)]);
+  const res = validateImport(file, existing);
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.notes.map((n) => n.title), ['New']);
+  assert.equal(res.skippedDuplicates, 2);
+  // Same title, different body/createdAt is a different note, not a dupe.
+  const other = validateImport(JSON.stringify([{ title: 'Keep', body: 'different', createdAt: 999 }]), existing);
+  assert.equal(other.notes.length, 1); assert.equal(other.skippedDuplicates, 0);
+});

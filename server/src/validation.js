@@ -122,8 +122,27 @@ export function validateAuthInput(body, { register = false } = {}) {
   return out;
 }
 
+// Delta-sync composite cursor (gap G5): notes and tombstones form ONE
+// stream ordered by (stamp, kind, id) — kind 'n' (note) before 't'
+// (tombstone) at equal stamps. The opaque cursor is base64url JSON
+// { v:1, t:stamp, k:kind, i:id } of the last delivered entry, so paging
+// can neither skip same-timestamp entries (strict `>` on stamp alone
+// did) nor let one stream's page hide the other's older entries.
+export function encodeDeltaCursor({ stamp, kind, id }) {
+  return Buffer.from(JSON.stringify({ v: 1, t: stamp, k: kind, i: id }), 'utf8').toString('base64url');
+}
+export function decodeDeltaCursor(value) {
+  if (typeof value !== 'string' || value.length > 256) return null;
+  try {
+    const o = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
+    if (o?.v !== 1 || !Number.isInteger(o.t) || o.t < 0 || !['n', 't'].includes(o.k)
+      || typeof o.i !== 'string' || !ID_RE.test(o.i)) return null;
+    return { stamp: o.t, kind: o.k, id: o.i };
+  } catch { return null; }
+}
+
 export function parseListQuery(query) {
-  const allowed = ['q', 'search', 'tag', 'color', 'theme', 'pinned', 'archived', 'trashed', 'sort', 'page', 'limit', 'since'];
+  const allowed = ['q', 'search', 'tag', 'color', 'theme', 'pinned', 'archived', 'trashed', 'sort', 'page', 'limit', 'since', 'cursor'];
   rejectUnknown(query, allowed, 'query');
   const out = { sort: 'pinned-updated', page: 1, limit: 20 };
   const q = query.q ?? query.search;
@@ -154,18 +173,27 @@ export function parseListQuery(query) {
     if (!NOTE_SORTS.includes(query.sort)) throw badRequest(`"sort" must be one of: ${NOTE_SORTS.join(', ')}.`, { field: 'sort', allowed: NOTE_SORTS });
     out.sort = query.sort;
   }
-  for (const [f, max] of [['page', 100000], ['limit', query.since !== undefined ? 1000 : 100]]) {
+  const deltaMode = query.since !== undefined || query.cursor !== undefined;
+  for (const [f, max] of [['page', 100000], ['limit', deltaMode ? 1000 : 100]]) {
     if (query[f] !== undefined) {
       const n = Number(query[f]);
       if (!Number.isInteger(n) || n < 1 || n > max) throw badRequest(`"${f}" must be an integer between 1 and ${max}.`, { field: f });
       out[f] = n;
     }
   }
+  if (query.since !== undefined && query.cursor !== undefined) {
+    throw badRequest('Send either "since" (first pull) or "cursor" (next page), not both.', { fields: ['since', 'cursor'] });
+  }
   if (query.since !== undefined) {
     const ms = parseTimestamp(query.since);
     if (ms === undefined || ms === null) throw badRequest('"since" must be epoch ms or an ISO timestamp.', { field: 'since' });
     out.since = ms;
-    if (query.limit === undefined) out.limit = 500; // delta-sync page size
   }
+  if (query.cursor !== undefined) {
+    const cursor = decodeDeltaCursor(query.cursor);
+    if (!cursor) throw badRequest('"cursor" is not a valid delta-sync cursor; restart the pull with "since".', { field: 'cursor' });
+    out.cursor = cursor;
+  }
+  if (deltaMode && query.limit === undefined) out.limit = 500; // delta-sync page size
   return out;
 }

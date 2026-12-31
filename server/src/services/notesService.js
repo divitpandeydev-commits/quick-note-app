@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { conflict, notFound, badRequest } from '../errors.js';
 import { serializeNote, wordCount } from '../domain/note.js';
-import { validateNoteInput } from '../validation.js';
+import { validateNoteInput, encodeDeltaCursor } from '../validation.js';
 
 const WRITE_FIELDS = ['title', 'body', 'tags', 'color', 'theme', 'pinned', 'archived', 'trashed'];
 const defaults = () => ({ title: '', body: '', tags: [], color: 'sakura', theme: null, pinned: false, archived: false, trashed: false });
@@ -88,7 +88,7 @@ export function createNotesService(repo, config) {
     async get(userId, id) { return serializeNote(await mustGet(userId, id)); },
 
     async list(userId, query) {
-      if (query.since !== undefined) return this.delta(userId, query);
+      if (query.since !== undefined || query.cursor !== undefined) return this.delta(userId, query);
       const filters = { ...query, trashed: query.trashed ?? false };
       const { items, total } = await repo.listNotes(userId, filters);
       return {
@@ -102,19 +102,25 @@ export function createNotesService(repo, config) {
       };
     },
 
-    // Delta sync: notes changed after `since` (including trashed ones, so the
-    // client sees trash/restore), plus tombstones for permanent deletions.
-    async delta(userId, { since, limit }) {
-      const { notes, tombstones, hasMore } = await repo.listChangedSince(userId, since, limit);
+    // Delta sync: notes changed after `since` (including trashed ones, so
+    // the client sees trash/restore), plus tombstones for permanent
+    // deletions, as ONE stream ordered by (stamp, kind, id). Page with
+    // meta.nextCursor (`?cursor=…`) while hasMore — a bare next `since`
+    // cannot express "half of the entries at timestamp T" and skipped
+    // entries (gap G5). nextSince is kept only as a final watermark hint
+    // when the pull is complete; it is null while hasMore.
+    async delta(userId, { since, cursor, limit }) {
+      const after = cursor ?? { stamp: since };
+      const { notes, tombstones, hasMore, nextCursor } = await repo.listChangedSince(userId, after, limit);
       const stamps = [...notes.map((n) => n.updatedAt), ...tombstones.map((t) => t.deletedAt)];
       return {
         data: notes.map(serializeNote),
         tombstones: tombstones.map((t) => ({ id: t.id, deletedAt: t.deletedAt })),
         meta: {
-          since, serverTime: Date.now(), count: notes.length,
+          since: since ?? null, serverTime: Date.now(), count: notes.length,
           tombstoneCount: tombstones.length, hasMore,
-          // Pass this as the next `since` when hasMore is true.
-          nextSince: hasMore && stamps.length ? Math.max(...stamps) : null,
+          nextCursor: nextCursor ? encodeDeltaCursor(nextCursor) : null,
+          nextSince: hasMore ? null : (stamps.length ? Math.max(...stamps) : (since ?? null)),
         },
       };
     },

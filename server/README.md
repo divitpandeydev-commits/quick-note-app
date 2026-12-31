@@ -97,11 +97,15 @@ token's `jti` until it expires.
 GET /api/notes?since=<epoch-ms or ISO timestamp>&limit=500
 → { data: [changed notes, oldest first, including trashed ones],
     tombstones: [{ id, deletedAt }],
-    meta: { since, serverTime, count, tombstoneCount, hasMore, nextSince } }
+    meta: { since, serverTime, count, tombstoneCount, hasMore, nextCursor, nextSince } }
 ```
 
-- Store `meta.serverTime` after a successful pull and send it as the next
-  `since`. If `hasMore` is true, pull again with `since=meta.nextSince`.
+- Notes + tombstones are one stream ordered by (stamp, kind, id); `limit`
+  applies to the merged stream. If `hasMore` is true, pull the next page
+  with `?cursor=<meta.nextCursor>` (opaque; do not parse it, and do not
+  send `since` with it). After a complete pull, store `meta.serverTime`
+  and send it as the next `since`. (`meta.nextSince` is a legacy final
+  watermark hint, null while `hasMore` — never page with it.)
 - `since=0` is a full pull. Trashed notes are included (so trash/restore
   propagates); permanent deletions arrive as tombstones — delete those ids
   locally. Tombstones are kept 90 days in Mongo mode; a client offline

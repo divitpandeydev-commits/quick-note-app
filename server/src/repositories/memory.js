@@ -102,15 +102,32 @@ export function createMemoryRepository() {
       const start = (f.page - 1) * f.limit;
       return { items: clone(out.slice(start, start + f.limit)), total };
     },
-    async listChangedSince(userId, sinceMs, limit) {
-      const changed = [...notes.values()]
-        .filter((n) => n.userId === userId && n.updatedAt > sinceMs)
-        .sort((a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id));
-      const tombs = [...tombstones.values()]
-        .filter((t) => t.userId === userId && t.deletedAt > sinceMs)
-        .sort((a, b) => a.deletedAt - b.deletedAt || a.id.localeCompare(b.id));
-      return { notes: clone(changed.slice(0, limit)), tombstones: clone(tombs.slice(0, limit)),
-               hasMore: changed.length > limit || tombs.length > limit };
+    // One merged stream ordered by (stamp, kind, id), kind 'n' before 't'
+    // at equal stamps. `after` is { stamp } for a legacy `since` pull
+    // (strictly after the stamp) or { stamp, kind, id } for a composite
+    // cursor page. The page limit applies to the merged stream, so no
+    // entry can be skipped by the other stream's newer stamp (gap G5).
+    async listChangedSince(userId, after, limit) {
+      const kindOrder = { n: 0, t: 1 };
+      const entries = [
+        ...[...notes.values()].filter((n) => n.userId === userId)
+          .map((n) => ({ stamp: n.updatedAt, kind: 'n', id: n.id, note: n })),
+        ...[...tombstones.values()].filter((t) => t.userId === userId)
+          .map((t) => ({ stamp: t.deletedAt, kind: 't', id: t.id, tombstone: t })),
+      ].filter((e) => e.stamp > after.stamp
+        || (after.kind !== undefined && e.stamp === after.stamp
+          && (kindOrder[e.kind] > kindOrder[after.kind]
+            || (e.kind === after.kind && e.id > after.id))))
+        .sort((a, b) => a.stamp - b.stamp || kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id));
+      const page = entries.slice(0, limit);
+      const hasMore = entries.length > limit;
+      const last = page[page.length - 1];
+      return {
+        notes: clone(page.filter((e) => e.kind === 'n').map((e) => e.note)),
+        tombstones: clone(page.filter((e) => e.kind === 't').map((e) => e.tombstone)),
+        hasMore,
+        nextCursor: hasMore && last ? { stamp: last.stamp, kind: last.kind, id: last.id } : null,
+      };
     },
     async tagCounts(userId) {
       const counts = new Map();

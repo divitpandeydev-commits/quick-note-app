@@ -87,3 +87,57 @@ test('bulk sync tombstones delete, and lose to a newer server edit', async () =>
   });
   assert.equal(again.json.tombstoneResults[0].status, 'already-deleted');
 });
+
+test('delta paging: same-timestamp notes are never skipped (composite cursor, G5)', async () => {
+  const a = await registerUser(s.base);
+  const T = Date.now() - 100_000;
+  const local = [1, 2, 3, 4, 5].map((i) => ({
+    id: `c-same-${i}`, title: `Same ${i}`, body: '', createdAt: T, updatedAt: T,
+  }));
+  const pushed = await api(s.base, 'POST', '/api/notes/sync', { token: a.token, body: { notes: local } });
+  assert.deepEqual(pushed.json.results.map((r) => r.status), Array(5).fill('created'));
+  // Page through with limit=2 following nextCursor: all 5, exactly once.
+  const seen = []; let page = (await api(s.base, 'GET', `/api/notes?since=${T - 1}&limit=2`, { token: a.token })).json;
+  for (let guard = 0; guard < 10; guard += 1) {
+    seen.push(...page.data.map((n) => n.id));
+    if (!page.meta.hasMore) break;
+    assert.ok(page.meta.nextCursor, 'hasMore implies a nextCursor');
+    assert.equal(page.meta.nextSince, null, 'no bare-timestamp paging while hasMore');
+    page = (await api(s.base, 'GET', `/api/notes?cursor=${encodeURIComponent(page.meta.nextCursor)}&limit=2`, { token: a.token })).json;
+  }
+  assert.deepEqual(seen.sort(), local.map((n) => n.id).sort());
+  assert.equal(page.meta.hasMore, false); assert.equal(page.meta.nextCursor, null);
+});
+
+test('delta paging: notes and tombstones page as one merged stream', async () => {
+  const a = await registerUser(s.base);
+  const T = Date.now() - 100_000;
+  await api(s.base, 'POST', '/api/notes/sync', {
+    token: a.token,
+    body: { notes: [1, 2].map((i) => ({ id: `c-mix-${i}`, title: `Mix ${i}`, body: '', createdAt: T, updatedAt: T })) },
+  });
+  const gone = (await makeNote(s.base, a.token, { title: 'Gone' })).json.note;
+  await api(s.base, 'DELETE', `/api/notes/${gone.id}`, { token: a.token });
+  await api(s.base, 'DELETE', `/api/notes/${gone.id}/permanent`, { token: a.token });
+  const seenNotes = []; const seenTombs = [];
+  let page = (await api(s.base, 'GET', `/api/notes?since=${T - 1}&limit=1`, { token: a.token })).json;
+  for (let guard = 0; guard < 10; guard += 1) {
+    seenNotes.push(...page.data.map((n) => n.id));
+    seenTombs.push(...page.tombstones.map((t) => t.id));
+    assert.ok(page.data.length + page.tombstones.length <= 1, 'limit applies to the merged stream');
+    if (!page.meta.hasMore) break;
+    page = (await api(s.base, 'GET', `/api/notes?cursor=${encodeURIComponent(page.meta.nextCursor)}&limit=1`, { token: a.token })).json;
+  }
+  assert.deepEqual(seenNotes.sort(), ['c-mix-1', 'c-mix-2']);
+  assert.deepEqual(seenTombs, [gone.id]);
+});
+
+test('delta cursor validation: garbage cursor and since+cursor are 400s', async () => {
+  const a = await registerUser(s.base);
+  const bad = await api(s.base, 'GET', '/api/notes?cursor=not-a-cursor', { token: a.token });
+  assert.equal(bad.status, 400); assert.equal(bad.json.error.details.field, 'cursor');
+  const forged = Buffer.from(JSON.stringify({ v: 1, t: -5, k: 'x', i: 'a' })).toString('base64url');
+  assert.equal((await api(s.base, 'GET', `/api/notes?cursor=${forged}`, { token: a.token })).status, 400);
+  const both = await api(s.base, 'GET', `/api/notes?since=0&cursor=${forged}`, { token: a.token });
+  assert.equal(both.status, 400);
+});

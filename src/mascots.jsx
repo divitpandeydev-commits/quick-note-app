@@ -41,10 +41,10 @@ function Face({ p, mood }) {
   // flat mouth · success: closed happy ^ ^ eyes, open smile, sparkles ·
   // error: angled brows, wavy mouth, sweat drop. Face reads at 48px: bold marks.
   const eyes = mood === 'success' ? (<>
-      <path d="M40 66 Q47 57 54 66" stroke={p.eye} strokeWidth="4" fill="none" strokeLinecap="round" />
-      <path d="M66 66 Q73 57 80 66" stroke={p.eye} strokeWidth="4" fill="none" strokeLinecap="round" />
+      <path d="M40 66 Q47 57 54 66" stroke={p.eye} strokeWidth="4.8" fill="none" strokeLinecap="round" />
+      <path d="M66 66 Q73 57 80 66" stroke={p.eye} strokeWidth="4.8" fill="none" strokeLinecap="round" />
     </>) : mood === 'error' ? (<>
-      <path d="M40 55 L54 60 M80 55 L66 60" stroke={p.eye} strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M40 55 L54 60 M80 55 L66 60" stroke={p.eye} strokeWidth="4.2" strokeLinecap="round" />
       <circle cx="47" cy="67" r="3.4" fill={p.eye} /><circle cx="73" cy="67" r="3.4" fill={p.eye} />
       <path d="M90 44 q6 9 0 13 q-6-4 0-13" fill="#7dd3fc" />
     </>) : mood === 'empty' ? (<>
@@ -52,13 +52,13 @@ function Face({ p, mood }) {
       <ellipse cx="47" cy="67" rx="4" ry="3" fill={p.eye} /><ellipse cx="73" cy="67" rx="4" ry="3" fill={p.eye} />
       <circle cx="30" cy="38" r="2.6" fill={p.accent} opacity=".7" /><circle cx="23" cy="30" r="3.6" fill={p.accent} opacity=".5" />
     </>) : (<g className="mascot-eyes">
-      <ellipse cx="47" cy="64" rx="5" ry="8" fill={p.eye} /><ellipse cx="73" cy="64" rx="5" ry="8" fill={p.eye} />
-      <circle cx="48.5" cy="61" r="1.8" fill="#fff" /><circle cx="74.5" cy="61" r="1.8" fill="#fff" />
+      <ellipse cx="47" cy="64" rx="6" ry="9" fill={p.eye} /><ellipse cx="73" cy="64" rx="6" ry="9" fill={p.eye} />
+      <circle cx="49" cy="60.5" r="2.3" fill="#fff" /><circle cx="75" cy="60.5" r="2.3" fill="#fff" />
     </g>);
   const mouth = mood === 'success' ? <path d="M50 73 Q60 86 70 73 Q60 79 50 73" fill="#9d3b54" />
     : mood === 'error' ? <path d="M51 79 q4.5-4 9 0 q4.5 4 9 0" stroke="#9d3b54" strokeWidth="3" fill="none" strokeLinecap="round" />
     : mood === 'empty' ? <path d="M55 78 H65" stroke="#9d3b54" strokeWidth="3" strokeLinecap="round" />
-    : <path d="M52 74 Q60 82 68 74" stroke="#9d3b54" strokeWidth="3" fill="none" strokeLinecap="round" />;
+     : <path d="M51 74 Q60 83 69 74" stroke="#9d3b54" strokeWidth="3.6" fill="none" strokeLinecap="round" />;
   return (<>
     <ellipse cx="60" cy="62" rx="34" ry="32" fill={p.skin} />
     <ellipse cx="38" cy="72" rx={mood === 'success' ? 8.5 : 7} ry="4.5" fill="#ffb3c7" opacity={mood === 'empty' ? '.45' : '.85'} />
@@ -80,7 +80,7 @@ function WolfPup({ p, mood }) {
       ? <><path d="M42 50 L54 55 M78 50 L66 55" stroke="#e2e8f0" strokeWidth="3.5" strokeLinecap="round" /><circle cx="48" cy="60" r="3.4" fill="#f8fafc" /><circle cx="72" cy="60" r="3.4" fill="#f8fafc" /></>
       : mood === 'empty'
         ? <><ellipse cx="48" cy="60" rx="4" ry="3" fill="#cbd5e1" /><ellipse cx="72" cy="60" rx="4" ry="3" fill="#cbd5e1" /></>
-        : <g className="mascot-eyes"><ellipse cx="48" cy="58" rx="4.5" ry="7" fill="#f8fafc" /><ellipse cx="72" cy="58" rx="4.5" ry="7" fill="#f8fafc" /><circle cx="49.5" cy="55" r="1.6" fill="#0f172a" /><circle cx="73.5" cy="55" r="1.6" fill="#0f172a" /></g>;
+        : <g className="mascot-eyes"><ellipse cx="48" cy="58" rx="5.4" ry="8" fill="#f8fafc" /><ellipse cx="72" cy="58" rx="5.4" ry="8" fill="#f8fafc" /><circle cx="49.5" cy="55" r="1.6" fill="#0f172a" /><circle cx="73.5" cy="55" r="1.6" fill="#0f172a" /></g>;
   const mouth = mood === 'success' ? <path d="M52 78 Q60 87 68 78 Q60 83 52 78" fill="#fda4af" />
     : mood === 'error' ? <path d="M52 81 q4-3.5 8 0 q4 3.5 8 0" stroke="#0f172a" strokeWidth="3" fill="none" strokeLinecap="round" />
     : mood === 'empty' ? <path d="M55 80 H65" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
@@ -88,8 +88,8 @@ function WolfPup({ p, mood }) {
   return (<>
     <path d="M88 96 Q112 88 106 62 Q96 84 82 86 Z" fill={p.hairD} />{/* tail */}
     <path d="M34 112 Q36 88 60 86 Q84 88 86 112 Z" fill={p.outfit} stroke={p.hairD} strokeWidth="2" />
-    <path d="M30 44 L22 14 L50 30 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2" /><path d="M33 36 L29 22 L44 30 Z" fill="#94a3b8" />
-    <path d="M90 44 L98 14 L70 30 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2" /><path d="M87 36 L91 22 L76 30 Z" fill="#94a3b8" />
+    <g className="mascot-ear mascot-ear-l"><path d="M30 44 L22 14 L50 30 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2.6" /><path d="M33 36 L29 22 L44 30 Z" fill="#94a3b8" /></g>
+    <g className="mascot-ear mascot-ear-r"><path d="M90 44 L98 14 L70 30 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2.6" /><path d="M87 36 L91 22 L76 30 Z" fill="#94a3b8" /></g>
     <ellipse cx="60" cy="60" rx="36" ry="34" fill={p.hair} stroke={p.hairD} strokeWidth="2" />
     <path d="M38 44 Q60 30 82 44 Q74 34 60 36 Q46 34 38 44Z" fill={p.skin} opacity=".9" />{/* moonlit brow tuft */}
     <ellipse cx="60" cy="76" rx="17" ry="13" fill={p.skin} />
@@ -108,7 +108,7 @@ function DragonSprite({ p, mood }) {
       ? <><path d="M44 47 L56 52 M76 47 L64 52" stroke={p.eye} strokeWidth="3.5" strokeLinecap="round" /><circle cx="50" cy="58" r="3.4" fill={p.eye} /><circle cx="70" cy="58" r="3.4" fill={p.eye} /></>
       : mood === 'empty'
         ? <><ellipse cx="50" cy="58" rx="4" ry="3" fill={p.eye} /><ellipse cx="70" cy="58" rx="4" ry="3" fill={p.eye} /></>
-        : <g className="mascot-eyes"><ellipse cx="50" cy="56" rx="4.5" ry="7" fill={p.eye} /><ellipse cx="70" cy="56" rx="4.5" ry="7" fill={p.eye} /><circle cx="51.5" cy="53" r="1.6" fill="#fff" /><circle cx="71.5" cy="53" r="1.6" fill="#fff" /></g>;
+        : <g className="mascot-eyes"><ellipse cx="50" cy="56" rx="5.4" ry="8" fill={p.eye} /><ellipse cx="70" cy="56" rx="5.4" ry="8" fill={p.eye} /><circle cx="51.5" cy="53" r="1.6" fill="#fff" /><circle cx="71.5" cy="53" r="1.6" fill="#fff" /></g>;
   const mouth = mood === 'success' ? <path d="M52 70 Q60 79 68 70 Q60 75 52 70" fill="#9d3b54" />
     : mood === 'error' ? <path d="M52 73 q4-3.5 8 0 q4 3.5 8 0" stroke="#9d3b54" strokeWidth="3" fill="none" strokeLinecap="round" />
     : mood === 'empty' ? <path d="M55 72 H65" stroke="#9d3b54" strokeWidth="3" strokeLinecap="round" />
@@ -122,7 +122,7 @@ function DragonSprite({ p, mood }) {
     <path d="M28 50 Q30 24 60 23 Q90 24 92 50 Q82 34 70 40 Q72 30 60 29 Q46 30 50 42 Q36 36 28 50Z" fill="#292524" />{/* dark mane */}
     <path d="M30 66 q-12 2-16 10 M90 66 q12 2 16 10" fill="none" stroke={p.hairD} strokeWidth="2.5" strokeLinecap="round" />{/* whiskers */}
     {eye}{mouth}
-    <g>{/* balance orb: half light, half dark, each with the other's dot */}
+    <g className="mascot-orb">{/* balance orb: half light, half dark, each with the other's dot */}
       <circle cx="60" cy="96" r="13" fill="#fafaf9" stroke={p.hairD} strokeWidth="2" />
       <path d="M60 83 a13 13 0 0 1 0 26 a6.5 6.5 0 0 1 0-13 a6.5 6.5 0 0 0 0-13Z" fill="#1c1917" />
       <circle cx="60" cy="89.5" r="2.2" fill="#fafaf9" /><circle cx="60" cy="102.5" r="2.2" fill="#1c1917" />
@@ -140,7 +140,7 @@ function GentleFace({ cx = 60, cy = 62, eye = '#451a03', mood, gap = 13 }) {
       ? <><circle cx={cx-gap} cy={cy} r="3.2" fill={eye} /><circle cx={cx+gap} cy={cy} r="3.2" fill={eye} /><path d={`M${cx-gap-6} ${cy-9} Q${cx-gap} ${cy-12} ${cx-gap+6} ${cy-9} M${cx+gap-6} ${cy-9} Q${cx+gap} ${cy-12} ${cx+gap+6} ${cy-9}`} stroke={eye} strokeWidth="2.5" fill="none" strokeLinecap="round" /></>
       : mood === 'empty'
         ? <><ellipse cx={cx-gap} cy={cy} rx="3.6" ry="2.6" fill={eye} /><ellipse cx={cx+gap} cy={cy} rx="3.6" ry="2.6" fill={eye} /></>
-        : <g className="mascot-eyes"><ellipse cx={cx-gap} cy={cy} rx="4" ry="6.5" fill={eye} /><ellipse cx={cx+gap} cy={cy} rx="4" ry="6.5" fill={eye} /><circle cx={cx-gap+1.4} cy={cy-2.4} r="1.4" fill="#fff" /><circle cx={cx+gap+1.4} cy={cy-2.4} r="1.4" fill="#fff" /></g>;
+        : <g className="mascot-eyes"><ellipse cx={cx-gap} cy={cy} rx="4.8" ry="7.4" fill={eye} /><ellipse cx={cx+gap} cy={cy} rx="4.8" ry="7.4" fill={eye} /><circle cx={cx-gap+1.6} cy={cy-2.6} r="1.9" fill="#fff" /><circle cx={cx+gap+1.6} cy={cy-2.6} r="1.9" fill="#fff" /></g>;
   const mouth = mood === 'success' ? <path d={`M${cx-7} ${cy+9} Q${cx} ${cy+18} ${cx+7} ${cy+9} Q${cx} ${cy+13} ${cx-7} ${cy+9}`} fill="#9d3b54" />
     : mood === 'error' ? <path d={`M${cx-5} ${cy+13} Q${cx} ${cy+9} ${cx+5} ${cy+13}`} stroke="#9d3b54" strokeWidth="2.8" fill="none" strokeLinecap="round" />
     : mood === 'empty' ? <path d={`M${cx-4} ${cy+11} H${cx+4}`} stroke="#9d3b54" strokeWidth="2.8" strokeLinecap="round" />
@@ -233,7 +233,7 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
   const expression = normalizeExpression(mood);
   const a11y = decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `${id} mascot, ${EXPRESSION_LABELS[expression]}` };
   return (
-    <svg className={`mascot mascot-${expression} ${className}`} data-expression={expression} width={size} height={size} viewBox="0 0 120 120" {...a11y}>
+    <svg className={`mascot mascot-${expression} ${className}`} data-expression={expression} data-mascot={id} width={size} height={size} viewBox="0 0 120 120" {...a11y}>
       <g className="mascot-pose">
       <ellipse cx="60" cy="112" rx="30" ry="6" fill="#000" opacity=".14" />
       {id === 'yoru' ? <WolfPup p={p} mood={mood} /> : id === 'ryu' ? <DragonSprite p={p} mood={mood} /> : id === 'deep' ? <DiyaFlame p={p} mood={mood} /> : id === 'kamal' ? <LotusSprite p={p} mood={mood} /> : id === 'ghanti' ? <TempleBell p={p} mood={mood} /> : id === 'moru' ? <PeacockChick p={p} mood={mood} /> : id === 'kalash' ? <KalashSprite p={p} mood={mood} /> : (<>
@@ -244,8 +244,8 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
         <path d="M26 34 Q12 74 24 104 Q34 82 34 52 Z" fill={p.hair} /><path d="M94 34 Q108 74 96 104 Q86 82 86 52 Z" fill={p.hair} />
       </>)}
       {id === 'hana' && (<>
-        <path d="M30 36 L24 12 L48 26 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2" /><path d="M33 30 L30 19 L42 26 Z" fill="#fda4af" />
-        <path d="M90 36 L96 12 L72 26 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2" /><path d="M87 30 L90 19 L78 26 Z" fill="#fda4af" />
+        <path className="mascot-ear mascot-ear-l" d="M30 36 L24 12 L48 26 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2.6" /><path d="M33 30 L30 19 L42 26 Z" fill="#fda4af" />
+        <path className="mascot-ear mascot-ear-r" d="M90 36 L96 12 L72 26 Z" fill={p.hair} stroke={p.hairD} strokeWidth="2.6" /><path d="M87 30 L90 19 L78 26 Z" fill="#fda4af" />
       </>)}
       <Face p={p} mood={mood} />
       {/* hair cap */}
@@ -288,7 +288,7 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
       {id === 'vex' && (<>
         <path d="M34 34 Q14 30 12 8 Q30 14 40 26Z" fill="#171019" stroke="#000" strokeWidth="2" />{/* curved horn */}
         <path d="M86 34 Q106 30 108 8 Q90 14 80 26Z" fill="#171019" stroke="#000" strokeWidth="2" />
-        <path d="M30 92 Q8 84 6 62 Q22 74 34 78Z M90 92 Q112 84 114 62 Q98 74 86 78Z" fill="#2b1420" opacity=".92" />{/* small bat wings */}
+        <path className="mascot-wings" d="M30 92 Q8 84 6 62 Q22 74 34 78Z M90 92 Q112 84 114 62 Q98 74 86 78Z" fill="#2b1420" opacity=".92" />{/* small bat wings */}
         <path d="M40 86 Q60 96 80 86 L78 98 Q60 106 42 98Z" fill="#b91c1c" />{/* ember scarf */}
         <path d="M55 76 l3 7 3-7Z" fill="#fff" />{/* single fang */}
         <rect x="48" y="100" width="24" height="15" rx="2" fill="#171019" stroke="#ef4444" strokeWidth="2.5" /><path d="M60 100 v15" stroke="#ef4444" strokeWidth="2" />{/* pact ledger */}
@@ -298,13 +298,13 @@ export function Mascot({ id, size = 96, mood = 'idle', className = '', decorativ
         <path d="M38 40 Q42 14 60 13 Q78 14 82 40 Q60 32 38 40Z" fill="#232a30" stroke="#0b0e11" strokeWidth="2" />
         <path d="M34 88 Q60 100 86 88 L90 112 L30 112Z" fill="#1b2229" />{/* cloak */}
         <path d="M92 78 v6" stroke="#a8a29e" strokeWidth="3" strokeLinecap="round" />
-        <rect x="84" y="84" width="16" height="22" rx="3" fill="#292524" stroke="#f59e0b" strokeWidth="2.5" />
-        <circle cx="92" cy="95" r="5" fill="#fcd34d" className="mascot-blink-dot" />{/* lantern */}
+        <g className="mascot-lantern"><rect x="84" y="84" width="16" height="22" rx="3" fill="#292524" stroke="#f59e0b" strokeWidth="2.5" />
+        <circle cx="92" cy="95" r="5" fill="#fcd34d" className="mascot-blink-dot" /></g>{/* lantern */}
       </>)}
       {id === 'kuro' && (<>
         <path d="M24 70 Q18 22 60 16 Q102 22 96 70 Q92 38 60 34 Q28 38 24 70Z" fill="#0b1226" stroke="#38bdf8" strokeWidth="2" />{/* hood */}
         <path d="M60 8 l5 12 -5-3 -5 3Z" fill="#38bdf8" />{/* crown shard */}
-        <path d="M64 88 L52 104 h8 L54 116 L72 98 h-9 L70 88Z" fill="#7dd3fc" />{/* lightning sigil */}
+        <path className="mascot-sigil" d="M64 88 L52 104 h8 L54 116 L72 98 h-9 L70 88Z" fill="#7dd3fc" />{/* lightning sigil */}
         <path d="M30 96 q-8 8-4 16 M90 96 q8 8 4 16" fill="none" stroke="#2563eb" strokeWidth="3" strokeLinecap="round" opacity=".8" />
       </>)}
       {id === 'akari' && (<>

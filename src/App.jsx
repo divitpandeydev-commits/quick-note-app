@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { THEMES, Mascot, Burst } from './mascots.jsx';
-import { themeById, resolveNoteTheme, isThemeId } from './themes.js';
+import { themeById, resolveNoteTheme, isThemeId, themeFamily, FAMILY_FLASH } from './themes.js';
 import { createNote, updateNote, toggleFlag, permanentlyDelete, filterNotes, allTags, wordCount, exportJSON, validateImport, normalizeTags, NOTE_COLORS, IMPORT_LIMITS } from './store.js';
 import { loadNotesFrom, saveNotesTo, safeGet, safeSet } from './storage.js';
 import { suggestTags, relatedNotes, smartSearch } from './smart.js';
@@ -61,10 +61,13 @@ function ThemePicker({ value, onPick, label = 'Choose a theme for this note', co
       </button>
       {THEMES.map((t) => (
         <button key={t.id} type="button" role="radio" aria-checked={value === t.id} tabIndex={value === t.id ? 0 : -1}
-          className={`note-theme-option${value === t.id ? ' active' : ''}`}
-          style={{ ...t.vars, background: `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
+          className={`note-theme-option${value === t.id ? ' active' : ''}${t.vars['--bg-image'] ? ' has-photo' : ''}`}
+          style={{ ...t.vars, background: t.vars['--bg-image']
+            ? `linear-gradient(${t.vars['--bg-overlay']}, ${t.vars['--bg-overlay']}), ${t.vars['--bg-image']} center/cover no-repeat, linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`
+            : `linear-gradient(150deg, ${t.vars['--bg2']}, ${t.vars['--bg3']})`, color: t.vars['--ink'] }}
           onClick={() => onPick(t.id)} title={`${t.name} — ${t.who}. ${t.desc}`}
           aria-label={`${t.name} theme, with ${t.who}`}>
+          {t.vars['--bg-image'] && <span className="note-theme-thumb" aria-hidden="true" style={{ backgroundImage: t.vars['--bg-image'] }} />}
           <Mascot id={t.mascot} size={compact ? 40 : 52} decorative />
           <span className="note-theme-name">{t.name}</span>
           <span className="note-theme-dots" aria-hidden="true">
@@ -96,7 +99,8 @@ export default function App() {
   const [preview, setPreview] = useState(false);
   const [toast, setToast] = useState(null);
   const [burst, setBurst] = useState(0);
-  const [transforming, setTransforming] = useState(false);
+  const [transforming, setTransforming] = useState(null); // target theme id while flash plays
+  const [editorClosing, setEditorClosing] = useState(false);
   const [quick, setQuick] = useState('');
   const [quickTheme, setQuickTheme] = useState(null); // null = follow app theme
   const [pickingQuickTheme, setPickingQuickTheme] = useState(false);
@@ -164,14 +168,19 @@ export default function App() {
 
   function switchTheme(id) {
     if (id === themeId) return;
-    setTransforming(true);
-    setTimeout(() => { setThemeId(id); setTimeout(() => setTransforming(false), 420); }, 260);
+    setTransforming(id);
+    setTimeout(() => { setThemeId(id); setTimeout(() => setTransforming(null), 420); }, 260);
   }
   // New notes start on the current app theme; the editor's theme picker is
   // right there to change it before saving (one tap, or ignore and write).
   function newNote() { openerRef.current = document.activeElement; setPreview(false); setEditing(createNote({ color: 'sakura', theme: themeId })); }
   function openNote(note) { openerRef.current = document.activeElement; setPreview(false); setEditing({ ...note, tags: note.tags.join(', ') }); }
-  function closeEditor() { setEditing(null); openerRef.current?.focus?.(); }
+  function closeEditor() {
+    if (!editing || editorClosing) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setEditing(null); openerRef.current?.focus?.(); return; }
+    setEditorClosing(true);
+    setTimeout(() => { setEditing(null); setEditorClosing(false); openerRef.current?.focus?.(); }, 170);
+  }
   function addSuggestedTag(t) {
     if (!editing) return;
     const current = normalizeTags(editing.tags);
@@ -271,7 +280,10 @@ export default function App() {
       <a className="skip-link" href="#notes-main">Skip to notes</a>
       {ambientOn && <Particles type={theme.particles} />}
       {ambientOn && <div className="speedlines" aria-hidden="true" />}
-      {transforming && <div className="transform-flash" aria-hidden="true"><Mascot id={theme.mascot} size={150} mood="success" decorative /><p>TRANSFORM!</p></div>}
+      {transforming && (() => { const target = themeById(transforming); const fam = themeFamily(target); return (
+        <div className={`transform-flash flash-${fam}`} aria-hidden="true" style={target.vars}>
+          <Mascot id={target.mascot} size={150} mood="success" decorative /><p>{FAMILY_FLASH[fam]}</p>
+        </div> ); })()}
       {burst > 0 && <div className="burst" key={burst} aria-hidden="true" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setBurst(0); }}><Burst color={theme.vars['--accent2']} variant={theme.celebration || 'burst'} /></div>}
 
       <header className="hero panel">
@@ -283,12 +295,12 @@ export default function App() {
             <label className="sr-only" htmlFor="quick-capture">Quick capture a note</label>
             <input id="quick-capture" ref={quickRef} value={quick} onChange={(e) => setQuick(e.target.value)}
               placeholder="Quick capture… type one line, press Enter" autoComplete="off" name="quick-capture" />
-            <button className="btn primary" type="submit">Capture</button>
+            <button className="btn primary quick-capture-btn" type="submit">Capture</button>
             <button className="btn quick-theme-btn" type="button" aria-haspopup="true" aria-expanded={pickingQuickTheme}
               onClick={() => setPickingQuickTheme((v) => !v)}
               title="Choose the theme for this quick note (Enter still captures instantly)">
               <Mascot id={resolveNoteTheme({ theme: quickTheme }, themeId).mascot} size={26} decorative />
-              {quickTheme ? themeById(quickTheme).name : 'App theme'}
+              <span className="quick-theme-name">{quickTheme ? themeById(quickTheme).name : 'App theme'}</span>
             </button>
           </form>
           {pickingQuickTheme && (
@@ -352,7 +364,7 @@ export default function App() {
 
       <main id="notes-main" tabIndex={-1}>
         {visible.length === 0 ? (
-          <section className="empty panel">
+          <section className="empty panel view-enter" key={view}>
             <Mascot id={theme.mascot} size={140} mood="empty" />
             <h2>{emptyText}</h2>
             <p className="empty-hint">{emptyHint}</p>
@@ -370,7 +382,7 @@ export default function App() {
             </>}
           </section>
         ) : (
-          <section className="grid">
+          <section className="grid view-enter" key={view}>
             {visible.map((note, i) => { const nt = note.theme ? themeById(note.theme) : null; return (
               <article key={note.id} className={`card color-${note.color}${nt ? ' card-themed' : ''}`}
                 style={nt
@@ -412,8 +424,8 @@ export default function App() {
       </footer>
 
       {editing && (
-        <div className="modal-backdrop" onClick={closeEditor}>
-          <section className="modal panel modal-themed" role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
+        <div className={`modal-backdrop${editorClosing ? ' backdrop-closing' : ''}`} onClick={closeEditor}>
+          <section className={`modal panel modal-themed${editorClosing ? ' modal-closing' : ''}`} role="dialog" aria-modal="true" aria-labelledby="editor-heading" onClick={(e) => e.stopPropagation()}
             style={{ ...editingTheme.vars, background: `linear-gradient(${editingTheme.vars['--bg-overlay'] || 'transparent'}, ${editingTheme.vars['--bg-overlay'] || 'transparent'}), ${editingTheme.vars['--bg-image'] || 'none'} center/cover no-repeat, linear-gradient(160deg, ${editingTheme.vars['--bg2']}, ${editingTheme.vars['--bg1']} 60%, ${editingTheme.vars['--bg3']})`, color: editingTheme.vars['--ink'] }}
             onKeyDown={(e) => { if (e.key !== 'Tab') return; const f = e.currentTarget.querySelectorAll('button,input,textarea,select,[tabindex]'); const list = [...f].filter((el) => !el.disabled); if (!list.length) return; const first = list[0]; const last = list[list.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }}>
             {ambientOn && <Particles type={editingTheme.particles} scoped />}
