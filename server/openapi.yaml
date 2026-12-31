@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: Quick Note App API
+  version: 1.0.0
+  description: |
+    Notes API for Quick Note App (Week 3 cloud sync backend). The note shape
+    mirrors the frontend model exactly; the server adds `version` and
+    `wordCount`. All timestamps are epoch milliseconds. Errors are always
+    `{ error: { code, message, details? } }`. See README.md for the sync
+    protocol and last-write-wins rule.
+servers:
+  - url: http://localhost:4000
+security:
+  - bearerAuth: []
+paths:
+  /api/health:
+    get:
+      summary: Liveness + data mode
+      security: []
+      responses: { '200': { description: OK } }
+  /api/ready:
+    get:
+      summary: Readiness (database connected)
+      security: []
+      responses: { '200': { description: Ready }, '503': { description: Not ready } }
+  /api/auth/register:
+    post:
+      summary: Register (returns user + token pair)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                name: { type: string, maxLength: 80 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: Email already registered, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/auth/login:
+    post:
+      summary: Log in (returns user + token pair)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /api/auth/refresh:
+    post:
+      summary: Rotate refresh token (old token is revoked; reuse revokes all)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties: { refreshToken: { type: string } }
+      responses:
+        '200': { description: New token pair, content: { application/json: { schema: { $ref: '#/components/schemas/AuthResponse' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+  /api/auth/logout:
+    post:
+      summary: Log out (revokes access token jti and, if sent, the refresh token)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { refreshToken: { type: string } }
+      responses: { '200': { description: Logged out }, '401': { $ref: '#/components/responses/Error' } }
+  /api/auth/me:
+    get:
+      summary: Current user
+      responses: { '200': { description: OK }, '401': { $ref: '#/components/responses/Error' } }
+  /api/notes:
+    post:
+      summary: Create a note (client id optional, preserved for sync)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NoteInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { description: Id already exists (details.serverNote), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    get:
+      summary: List notes, or delta-sync when `since` is given
+      parameters:
+        - { name: q, in: query, schema: { type: string }, description: Search title/body/tags (alias `search`) }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: color, in: query, schema: { $ref: '#/components/schemas/Color' } }
+        - { name: pinned, in: query, schema: { type: boolean } }
+        - { name: archived, in: query, schema: { type: boolean } }
+        - { name: trashed, in: query, schema: { type: boolean }, description: 'Default false (trash excluded)' }
+        - { name: sort, in: query, schema: { type: string, enum: [pinned-updated, updated, created, title, words], default: pinned-updated } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 }, description: 'Delta mode allows up to 1000 (default 500)' }
+        - { name: since, in: query, schema: { type: string }, description: 'Epoch ms or ISO timestamp. Returns notes changed after it (incl. trashed) plus tombstones.' }
+      responses:
+        '200': { description: '{ data, meta } or delta { data, tombstones, meta }' }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/notes/sync:
+    post:
+      summary: Bulk upsert for initial/catch-up sync (per-item results, LWW)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notes:
+                  type: array
+                  maxItems: 500
+                  items: { $ref: '#/components/schemas/SyncNote' }
+                tombstones:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [id, deletedAt]
+                    properties:
+                      id: { type: string }
+                      deletedAt: { type: integer, format: int64 }
+      responses: { '200': { description: '{ results, tombstoneResults, serverTime }' }, '400': { $ref: '#/components/responses/Error' } }
+  /api/notes/tags:
+    get:
+      summary: User tags with counts (trashed notes excluded, as in the frontend)
+      responses: { '200': { description: '{ data: [{ tag, count }] }' } }
+  /api/notes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      summary: Get one note (404 for another user's note)
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      summary: Update a note (last-write-wins via clientUpdatedAt / baseVersion)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NoteInput' } } }
+      responses:
+        '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: Server copy is newer (details.serverNote), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    delete:
+      summary: Soft delete (move to trash)
+      responses:
+        '200': { description: Trashed note, content: { application/json: { schema: { $ref: '#/components/schemas/NoteResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/notes/{id}/restore:
+    post:
+      summary: Restore from trash
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/Error' } }
+  /api/notes/{id}/pin:
+    post:
+      summary: Toggle pin, or set with { value }
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/Error' } }
+  /api/notes/{id}/archive:
+    post:
+      summary: Toggle archive, or set with { value }
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/Error' } }
+  /api/notes/{id}/permanent:
+    delete:
+      summary: Permanently delete a trashed note (creates a tombstone)
+      responses:
+        '200': { description: '{ id, deletedAt, permanentlyDeleted }' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: Note is not trashed yet, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Error:
+      description: Structured error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Color: { type: string, enum: [sakura, sky, mint, lemon, grape, peach, ink] }
+    Note:
+      type: object
+      properties:
+        id: { type: string, example: n-m3x8k2-1-ab12cd }
+        title: { type: string }
+        body: { type: string }
+        tags: { type: array, items: { type: string } }
+        color: { $ref: '#/components/schemas/Color' }
+        pinned: { type: boolean }
+        archived: { type: boolean }
+        trashed: { type: boolean }
+        createdAt: { type: integer, format: int64, description: Epoch ms }
+        updatedAt: { type: integer, format: int64, description: Epoch ms, strictly increases per note }
+        version: { type: integer, description: Server revision counter, starts at 1 }
+        wordCount: { type: integer }
+    NoteInput:
+      type: object
+      properties:
+        id: { type: string, description: Optional client id (create only) }
+        title: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 100000 }
+        tags: { type: array, items: { type: string }, description: Normalised like the frontend (lowercase, hyphenated, max 12) }
+        color: { $ref: '#/components/schemas/Color' }
+        pinned: { type: boolean }
+        archived: { type: boolean }
+        trashed: { type: boolean }
+        clientUpdatedAt: { type: integer, format: int64, description: Client edit time (epoch ms or ISO) for last-write-wins }
+        baseVersion: { type: integer, description: Version the edit was based on; mismatch is a 409 }
+    SyncNote:
+      allOf:
+        - { $ref: '#/components/schemas/NoteInput' }
+        - type: object
+          required: [id, updatedAt]
+          properties:
+            createdAt: { type: integer, format: int64 }
+            updatedAt: { type: integer, format: int64 }
+    NoteResponse:
+      type: object
+      properties: { note: { $ref: '#/components/schemas/Note' } }
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string }
+            createdAt: { type: integer, format: int64 }
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: integer, description: Access-token lifetime in seconds }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: VERSION_CONFLICT }
+            message: { type: string }
+            details: { type: object, description: 'e.g. { serverNote } on 409, { field } on validation errors' }
